@@ -1,0 +1,19 @@
+{
+  "quota-handoff": {
+    "enabled": true,
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./scripts/quota-handoff.mjs pre",
+        "timeout": 15
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./scripts/quota-handoff.mjs stop",
+        "timeout": 10
+      }
+    ]
+  }
+}
