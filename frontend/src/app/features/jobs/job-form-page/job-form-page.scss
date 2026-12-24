@@ -1,0 +1,54 @@
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+
+.page-header p {
+  margin: 0;
+  color: var(--app-text-muted);
+}
+
+.loading-bar {
+  margin-bottom: 1rem;
+}
+
+.error-card {
+  margin-bottom: 1.25rem;
+  border-color: #f5c2c7;
+  background-color: #fef2f2;
+  color: #991b1b;
+}
+
+.form-card {
+  margin-bottom: 1.25rem;
+}
+
+.form-card mat-card-header {
+  padding-bottom: 0.75rem;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.span-full {
+  grid-column: 1 / -1;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}

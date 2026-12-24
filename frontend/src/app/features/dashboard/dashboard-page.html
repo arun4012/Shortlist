@@ -1,0 +1,194 @@
+<section class="page-header">
+  <div>
+    <h1>Dashboard</h1>
+    <p>Overview of your job applications, interviews, and follow-ups.</p>
+  </div>
+  <div class="header-actions">
+    <button mat-stroked-button type="button" (click)="loadDashboard()" [disabled]="loading()">
+      Refresh
+    </button>
+    <a mat-flat-button color="primary" routerLink="/jobs/new" data-testid="add-application-btn">
+      Add Application
+    </a>
+  </div>
+</section>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" class="loading-bar" aria-label="Loading dashboard" />
+}
+
+@if (errorMessage(); as error) {
+  <mat-card appearance="outlined" class="error-card" role="alert">
+    <mat-card-content class="error-content">
+      <span>{{ error }}</span>
+      <button mat-stroked-button type="button" (click)="loadDashboard()">Retry</button>
+    </mat-card-content>
+  </mat-card>
+}
+
+@if (stats(); as currentStats) {
+  <section class="kpi-grid" aria-label="Key metrics">
+    <mat-card appearance="outlined" class="kpi-card">
+      <mat-card-content>
+        <div class="kpi-label">Total Applications</div>
+        <div class="kpi-value" data-testid="total-applications">
+          {{ currentStats.total_applications }}
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined" class="kpi-card">
+      <mat-card-content>
+        <div class="kpi-label">Upcoming Interviews</div>
+        <div class="kpi-value" data-testid="upcoming-interviews-count">
+          {{ currentStats.upcoming_interviews.length }}
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined" class="kpi-card">
+      <mat-card-content>
+        <div class="kpi-label">Pending Follow-ups</div>
+        <div class="kpi-value" data-testid="pending-follow-ups-count">
+          {{ currentStats.pending_follow_ups_count }}
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </section>
+
+  <section class="section-block" aria-label="Applications by status">
+    <h2 class="section-title">Applications by Status</h2>
+    <div class="status-grid">
+      @for (item of statusBreakdown(); track item.status) {
+        <mat-card appearance="outlined" class="status-card">
+          <mat-card-content class="status-card-content">
+            <span class="status-badge" [class]="getStatusCssClass(item.status)">
+              {{ item.status }}
+            </span>
+            <span class="status-count">{{ item.count }}</span>
+          </mat-card-content>
+        </mat-card>
+      }
+    </div>
+  </section>
+
+  <app-applications-list (applicationsChanged)="loadDashboard()" />
+
+  <div class="panels-grid">
+    <mat-card appearance="outlined" class="panel-card">
+      <mat-card-header>
+        <mat-card-title>Upcoming Interviews</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        @if (currentStats.upcoming_interviews.length === 0) {
+          <p class="empty-state">No upcoming interviews scheduled.</p>
+        } @else {
+          <ul class="item-list" data-testid="upcoming-interviews-list">
+            @for (job of currentStats.upcoming_interviews; track job.id) {
+              <li class="item-row">
+                <div class="item-main">
+                  <a class="item-title item-link" [routerLink]="['/jobs', job.id]">{{ job.job_title }}</a>
+                  <span class="item-subtitle">{{ job.company }}</span>
+                </div>
+                <div class="item-meta">
+                  <span class="meta-date">{{ job.interview_date | date: 'medium' }}</span>
+                  <span class="status-badge" [class]="getStatusCssClass(job.status)">
+                    {{ job.status }}
+                  </span>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined" class="panel-card">
+      <mat-card-header>
+        <mat-card-title>Pending Follow-ups</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        @if (followUps().length === 0) {
+          <p class="empty-state">No pending follow-ups.</p>
+        } @else {
+          <ul class="item-list" data-testid="follow-ups-list">
+            @for (item of followUps(); track item.id) {
+              <li class="item-row">
+                <div class="item-main">
+                  <a class="item-title item-link" [routerLink]="['/jobs', item.id]">{{ item.job_title }}</a>
+                  <span class="item-subtitle">
+                    {{ item.company }}
+                    @if (item.recruiter_name) {
+                      · {{ item.recruiter_name }}
+                    }
+                    @if (item.recruiter_email) {
+                      ({{ item.recruiter_email }})
+                    }
+                  </span>
+                </div>
+                <div class="item-meta">
+                  <span class="meta-date">{{ item.follow_up_date | date: 'mediumDate' }}</span>
+                  @if (item.is_overdue) {
+                    <span class="overdue-badge">Overdue</span>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined" class="panel-card">
+      <mat-card-header>
+        <mat-card-title>Recently Added Applications</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        @if (currentStats.recently_added.length === 0) {
+          <p class="empty-state">No job applications saved yet.</p>
+        } @else {
+          <ul class="item-list" data-testid="recently-added-list">
+            @for (job of currentStats.recently_added; track job.id) {
+              <li class="item-row">
+                <div class="item-main">
+                  <a class="item-title item-link" [routerLink]="['/jobs', job.id]">{{ job.job_title }}</a>
+                  <span class="item-subtitle">{{ job.company }}</span>
+                </div>
+                <div class="item-meta">
+                  @if (job.applied_on) {
+                    <span class="meta-date">{{ job.applied_on | date: 'mediumDate' }}</span>
+                  }
+                  <span class="status-badge" [class]="getStatusCssClass(job.status)">
+                    {{ job.status }}
+                  </span>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined" class="panel-card">
+      <mat-card-header>
+        <mat-card-title>Recent AI Analysis Activity</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        @if (currentStats.recent_ai_activity.length === 0) {
+          <p class="empty-state" data-testid="ai-activity-empty">
+            No AI analysis activity yet. Resume and job description analyses will appear here once Module 2 is enabled.
+          </p>
+        } @else {
+          <ul class="item-list">
+            @for (entry of currentStats.recent_ai_activity; track entry.id) {
+              <li class="item-row">
+                <span class="item-title">{{ entry.analysis_type }}</span>
+                <span class="meta-date">{{ entry.created_at | date: 'medium' }}</span>
+              </li>
+            }
+          </ul>
+        }
+      </mat-card-content>
+    </mat-card>
+  </div>
+}

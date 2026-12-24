@@ -1,0 +1,47 @@
+<mat-sidenav-container class="app-shell">
+  <mat-sidenav mode="side" opened class="app-sidenav" aria-label="Primary navigation">
+    <div class="brand-header">
+      <span class="brand-name">{{ appDisplayName }}</span>
+    </div>
+
+    <mat-nav-list>
+      @for (item of navigationItems; track item.label) {
+        @if (!item.disabled && item.route) {
+          <a
+            mat-list-item
+            [routerLink]="item.route"
+            routerLinkActive="nav-item-active"
+            class="nav-item"
+          >
+            <span matListItemTitle>{{ item.label }}</span>
+          </a>
+        } @else {
+          <button
+            mat-list-item
+            type="button"
+            disabled
+            class="nav-item nav-item-disabled"
+            [attr.aria-disabled]="true"
+          >
+            <span matListItemTitle class="nav-disabled-content">
+              <span>{{ item.label }}</span>
+              @if (item.badge) {
+                <span class="nav-badge">{{ item.badge }}</span>
+              }
+            </span>
+          </button>
+        }
+      }
+    </mat-nav-list>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="app-content-area">
+    <mat-toolbar class="app-topbar">
+      <span class="topbar-title">{{ appDisplayName }}</span>
+    </mat-toolbar>
+
+    <main class="app-main">
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

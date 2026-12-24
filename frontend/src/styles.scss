@@ -1,0 +1,106 @@
+@use '@angular/material' as mat;
+
+:root {
+  --app-surface: #ffffff;
+  --app-background: #f5f7fa;
+  --app-border: #dce2ea;
+  --app-text: #1c2430;
+  --app-text-muted: #5b6677;
+  --app-primary: #1a56db;
+  --app-primary-soft: #e8f0fe;
+}
+
+html {
+  color-scheme: light;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$blue-palette,
+      ),
+      typography: (
+        plain-family: ('Segoe UI', system-ui, -apple-system, sans-serif),
+        brand-family: ('Segoe UI', system-ui, -apple-system, sans-serif),
+      ),
+      density: 0,
+    )
+  );
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background-color: var(--app-background);
+  color: var(--app-text);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.status-saved {
+  background-color: #eef2f7;
+  color: #3f4b5b;
+}
+
+.status-applied {
+  background-color: #e8f0fe;
+  color: #174ea6;
+}
+
+.status-assessment {
+  background-color: #f3e8fd;
+  color: #6b21a8;
+}
+
+.status-interview {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.status-hr {
+  background-color: #e0f2fe;
+  color: #075985;
+}
+
+.status-offer {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.status-rejected {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.status-withdrawn {
+  background-color: #f1f5f9;
+  color: #475569;
+}
+
+.overdue-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  background-color: #fee2e2;
+  color: #991b1b;
+}

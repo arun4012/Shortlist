@@ -1,0 +1,149 @@
+<mat-card appearance="outlined" class="applications-card">
+  <mat-card-header>
+    <mat-card-title>Job Applications</mat-card-title>
+  </mat-card-header>
+
+  <mat-card-content>
+    <div class="filters-row">
+      <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
+        <mat-label>Search company or job title</mat-label>
+        <input
+          matInput
+          type="search"
+          [formControl]="searchControl"
+          placeholder="e.g. Example Corp, Backend Engineer"
+          data-testid="applications-search"
+        />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="select-field" subscriptSizing="dynamic">
+        <mat-label>Status</mat-label>
+        <mat-select
+          [value]="statusFilter()"
+          (selectionChange)="onStatusFilterChange($event.value)"
+          data-testid="applications-status-filter"
+        >
+          <mat-option value="">All statuses</mat-option>
+          @for (status of statuses; track status) {
+            <mat-option [value]="status">{{ status }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="select-field" subscriptSizing="dynamic">
+        <mat-label>Sort by applied date</mat-label>
+        <mat-select
+          [value]="sortOrder()"
+          (selectionChange)="onSortOrderChange($event.value)"
+          data-testid="applications-sort-order"
+        >
+          <mat-option value="desc">Newest first</mat-option>
+          <mat-option value="asc">Oldest first</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <button
+        mat-stroked-button
+        type="button"
+        class="clear-btn"
+        (click)="clearFilters()"
+        data-testid="clear-filters-btn"
+      >
+        Clear
+      </button>
+    </div>
+
+    @if (loading()) {
+      <mat-progress-bar
+        mode="indeterminate"
+        class="list-loading-bar"
+        aria-label="Loading job applications"
+      />
+    }
+
+    @if (errorMessage(); as error) {
+      <div class="list-error" role="alert">
+        <span>{{ error }}</span>
+        <button mat-stroked-button type="button" (click)="loadApplications()">Retry</button>
+      </div>
+    }
+
+    @if (!loading() && items().length === 0 && !errorMessage()) {
+      <p class="empty-state" data-testid="applications-empty">
+        @if (searchControl.value.trim() || statusFilter()) {
+          No applications match the current search and status filter.
+        } @else {
+          No job applications saved yet.
+        }
+      </p>
+    } @else {
+      <div class="table-wrapper">
+        <table mat-table [dataSource]="items()" class="applications-table">
+          <ng-container matColumnDef="company">
+            <th mat-header-cell *matHeaderCellDef>Company</th>
+            <td mat-cell *matCellDef="let job">{{ job.company }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="job_title">
+            <th mat-header-cell *matHeaderCellDef>Job Title</th>
+            <td mat-cell *matCellDef="let job">{{ job.job_title }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>Status</th>
+            <td mat-cell *matCellDef="let job">
+              <span class="status-badge" [class]="getStatusCssClass(job.status)">
+                {{ job.status }}
+              </span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="applied_on">
+            <th mat-header-cell *matHeaderCellDef>Applied Date</th>
+            <td mat-cell *matCellDef="let job">
+              {{ job.applied_on ? (job.applied_on | date: 'mediumDate') : '—' }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="follow_up_date">
+            <th mat-header-cell *matHeaderCellDef>Follow-up</th>
+            <td mat-cell *matCellDef="let job">
+              {{ job.follow_up_date ? (job.follow_up_date | date: 'mediumDate') : '—' }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef class="actions-header">Actions</th>
+            <td mat-cell *matCellDef="let job" class="actions-cell">
+              <a mat-button [routerLink]="['/jobs', job.id]">View</a>
+              <a mat-button [routerLink]="['/jobs', job.id, 'edit']">Edit</a>
+              <button
+                mat-button
+                color="warn"
+                type="button"
+                [disabled]="deletingId() === job.id"
+                [attr.data-testid]="'delete-job-' + job.id"
+                (click)="confirmDelete(job)"
+              >
+                Delete
+              </button>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+        </table>
+      </div>
+    }
+
+    <mat-paginator
+      [length]="total()"
+      [pageIndex]="page() - 1"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="pageSizeOptions"
+      showFirstLastButtons
+      (page)="onPageChange($event)"
+      aria-label="Applications pagination"
+    />
+  </mat-card-content>
+</mat-card>

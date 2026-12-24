@@ -1,0 +1,165 @@
+<div class="back-row">
+  <a mat-button routerLink="/dashboard">&larr; Back to Dashboard</a>
+</div>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" class="loading-bar" aria-label="Loading details" />
+}
+
+@if (errorMessage(); as error) {
+  <mat-card appearance="outlined" class="error-card" role="alert">
+    <mat-card-content>{{ error }}</mat-card-content>
+  </mat-card>
+}
+
+@if (job(); as current) {
+  <section class="detail-header">
+    <div>
+      <h1>{{ current.job_title }}</h1>
+      <div class="subtitle-row">
+        <span class="company-name">{{ current.company }}</span>
+        <span class="status-badge" [class]="getStatusCssClass(current.status)">
+          {{ current.status }}
+        </span>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <a
+        mat-stroked-button
+        [routerLink]="['/jobs', current.id, 'edit']"
+        data-testid="edit-job-link"
+      >
+        Edit
+      </a>
+      <button
+        mat-flat-button
+        color="warn"
+        type="button"
+        [disabled]="deleting()"
+        (click)="confirmDelete(current)"
+        data-testid="delete-detail-btn"
+      >
+        Delete
+      </button>
+    </div>
+  </section>
+
+  <mat-card appearance="outlined" class="section-card">
+    <mat-card-header>
+      <mat-card-title>Application Details</mat-card-title>
+    </mat-card-header>
+    <mat-card-content class="meta-grid">
+      <div class="meta-item">
+        <span class="meta-label">Location</span>
+        <span class="meta-value">{{ current.location || '—' }}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Employment Type</span>
+        <span class="meta-value">{{ current.employment_type || '—' }}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Experience Required</span>
+        <span class="meta-value">{{ current.experience_required || '—' }}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Job Posting</span>
+        @if (isSafeHttpUrl(current.job_url)) {
+          <a
+            [href]="current.job_url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="external-link"
+          >
+            Open posting
+          </a>
+        } @else {
+          <span class="meta-value">—</span>
+        }
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Applied Date</span>
+        <span class="meta-value">{{ current.applied_on ? (current.applied_on | date: 'mediumDate') : '—' }}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Interview Date</span>
+        <span class="meta-value">{{ current.interview_date ? (current.interview_date | date: 'medium') : '—' }}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Follow-up Date</span>
+        <span class="meta-value">{{ current.follow_up_date ? (current.follow_up_date | date: 'mediumDate') : '—' }}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Recruiter</span>
+        <span class="meta-value">
+          @if (current.recruiter_name || current.recruiter_email) {
+            {{ current.recruiter_name || '' }}
+            @if (current.recruiter_email) {
+              ({{ current.recruiter_email }})
+            }
+          } @else {
+            —
+          }
+        </span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Current CTC</span>
+        <span class="meta-value">{{ current.current_ctc || '—' }}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Expected CTC</span>
+        <span class="meta-value">{{ current.expected_ctc || '—' }}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Offered CTC</span>
+        <span class="meta-value">{{ current.offered_ctc || '—' }}</span>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined" class="section-card">
+    <mat-card-header>
+      <mat-card-title>Job Description</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      @if (current.job_description) {
+        <p class="multiline-text" data-testid="detail-job-description">{{ current.job_description }}</p>
+      } @else {
+        <p class="empty-state">No job description saved.</p>
+      }
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined" class="section-card">
+    <mat-card-header>
+      <mat-card-title>Notes</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      @if (current.notes) {
+        <p class="multiline-text" data-testid="detail-notes">{{ current.notes }}</p>
+      } @else {
+        <p class="empty-state">No notes saved.</p>
+      }
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined" class="section-card">
+    <mat-card-header>
+      <mat-card-title>Application History</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      @if (current.history_entries.length === 0) {
+        <p class="empty-state">No history entries recorded yet.</p>
+      } @else {
+        <ul class="history-list" data-testid="history-list">
+          @for (entry of current.history_entries; track entry.id) {
+            <li class="history-item">
+              <div class="history-summary">{{ entry.summary }}</div>
+              <div class="history-meta">{{ entry.created_at | date: 'medium' }}</div>
+            </li>
+          }
+        </ul>
+      }
+    </mat-card-content>
+  </mat-card>
+}
