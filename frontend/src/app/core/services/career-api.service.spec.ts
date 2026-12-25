@@ -143,6 +143,19 @@ describe('CareerApiService', () => {
     );
 
     const networkError = new HttpErrorResponse({ status: 0 });
-    expect(extractApiErrorMessage(networkError)).toContain('Unable to reach the backend server');
+    expect(extractApiErrorMessage(networkError)).toContain('Unable to reach the server');
+
+    const htmlParseError = new HttpErrorResponse({
+      status: 200,
+      error: { error: new SyntaxError('Unexpected token <'), text: '<!doctype html>' },
+    });
+    expect(extractApiErrorMessage(htmlParseError)).toContain('non-JSON response');
+    expect(extractApiErrorMessage(htmlParseError)).not.toContain('Http failure during parsing');
+
+    const htmlStringError = new HttpErrorResponse({
+      status: 502,
+      error: '<!DOCTYPE html><html><body>Bad Gateway</body></html>',
+    });
+    expect(extractApiErrorMessage(htmlStringError)).toContain('unexpected response');
   });
 });

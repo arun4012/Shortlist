@@ -14,7 +14,9 @@ import {
   KnowledgeQueryResponse,
 } from '../../../core/models/analyzer.model';
 import { AnalyzerApiService } from '../../../core/services/analyzer-api.service';
+import { extractApiErrorMessage } from '../../../core/services/api-error.util';
 import { ConfirmDialog, ConfirmDialogData } from '../../../shared/confirm-dialog/confirm-dialog';
+import { FeedbackBanner } from '../../../shared/feedback-banner/feedback-banner';
 import { normalizeUtcTimestamp } from '../../../shared/job-validators';
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -32,6 +34,7 @@ const ALLOWED_DOC_EXTENSIONS = new Set(['pdf', 'docx', 'txt', 'md']);
     MatFormFieldModule,
     MatInputModule,
     MatProgressBarModule,
+    FeedbackBanner,
   ],
   templateUrl: './document-qa-panel.html',
   styleUrl: './document-qa-panel.scss',
@@ -49,6 +52,7 @@ export class DocumentQaPanel implements OnInit {
   protected readonly loading = signal(false);
   protected readonly uploading = signal(false);
   protected readonly querying = signal(false);
+  protected readonly deletingDocId = signal<number | null>(null);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly statusMessage = signal<string | null>(null);
 
@@ -56,20 +60,28 @@ export class DocumentQaPanel implements OnInit {
     this.loadDocuments();
   }
 
-  protected loadDocuments(): void {
+  public loadDocuments(): void {
     this.loading.set(true);
+    this.errorMessage.set(null);
     this.analyzerApi.listDocuments().subscribe({
       next: (docs) => {
         this.documents.set(docs);
         this.loading.set(false);
       },
       error: (err: unknown) => {
-        this.errorMessage.set(
-          err instanceof Error ? err.message : 'Unable to load career documents.',
-        );
+        this.errorMessage.set(this.resolveError(err, 'Unable to load career documents.'));
         this.loading.set(false);
       },
     });
+  }
+
+  protected onQuestionKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) {
+      event.preventDefault();
+      if (!this.querying() && this.question().trim()) {
+        this.askQuestion();
+      }
+    }
   }
 
   protected onDocumentSelected(event: Event): void {
@@ -105,24 +117,26 @@ export class DocumentQaPanel implements OnInit {
         this.uploading.set(false);
       },
       error: (err: unknown) => {
-        this.errorMessage.set(
-          err instanceof Error ? err.message : 'Unable to upload document.',
-        );
+        this.errorMessage.set(this.resolveError(err, 'Unable to upload document.'));
         this.uploading.set(false);
       },
     });
   }
 
   protected confirmDeleteDocument(doc: DocumentRead): void {
+    if (this.deletingDocId() !== null) {
+      return;
+    }
     const data: ConfirmDialogData = {
       title: 'Delete document?',
-      message: `Remove "${doc.file_name}" along with its stored file and search index entries?`,
+      message: `Remove "${doc.file_name}" along with its stored file and search index entries? This action cannot be undone.`,
       confirmLabel: 'Delete',
       cancelLabel: 'Cancel',
+      confirmVariant: 'danger',
     };
 
     this.dialog
-      .open(ConfirmDialog, { width: '420px', data })
+      .open(ConfirmDialog, { width: '420px', role: 'alertdialog', data })
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((confirmed) => {
@@ -141,6 +155,7 @@ export class DocumentQaPanel implements OnInit {
 
     this.querying.set(true);
     this.errorMessage.set(null);
+    this.statusMessage.set(null);
 
     this.analyzerApi.queryKnowledge({ question: trimmed }).subscribe({
       next: (response) => {
@@ -148,26 +163,32 @@ export class DocumentQaPanel implements OnInit {
         this.querying.set(false);
       },
       error: (err: unknown) => {
-        this.errorMessage.set(
-          err instanceof Error ? err.message : 'Document Q&A query failed.',
-        );
+        this.errorMessage.set(this.resolveError(err, 'Document Q&A query failed.'));
         this.querying.set(false);
       },
     });
   }
 
   private deleteDocument(documentId: number): void {
+    this.deletingDocId.set(documentId);
     this.errorMessage.set(null);
     this.analyzerApi.deleteDocument(documentId).subscribe({
       next: () => {
         this.documents.update((list) => list.filter((item) => item.id !== documentId));
         this.statusMessage.set('Document and index entries deleted.');
+        this.deletingDocId.set(null);
       },
       error: (err: unknown) => {
-        this.errorMessage.set(
-          err instanceof Error ? err.message : 'Unable to delete document.',
-        );
+        this.errorMessage.set(this.resolveError(err, 'Unable to delete document.'));
+        this.deletingDocId.set(null);
       },
     });
+  }
+
+  private resolveError(err: unknown, fallback: string): string {
+    if (err instanceof Error && err.name === 'ApiClientError') {
+      return err.message;
+    }
+    return extractApiErrorMessage(err) || fallback;
   }
 }

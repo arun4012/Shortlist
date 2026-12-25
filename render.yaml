@@ -13,7 +13,7 @@ services:
       - key: ENVIRONMENT
         value: production
       - key: APP_DISPLAY_NAME
-        value: CareerOS AI
+        value: Shortlist
       - key: API_PREFIX
         value: /api/v1
       - key: DATABASE_URL

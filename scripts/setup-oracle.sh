@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-command setup script for deploying CareerOS AI on an Oracle Cloud Always Free Ubuntu 24.04 VM.
+# One-command setup script for deploying Shortlist on an Oracle Cloud Always Free Ubuntu 24.04 VM.
 # Run as a normal sudo-capable user (e.g. ubuntu):
 #   bash setup-oracle.sh
 # Secrets are prompted silently and written only to local files on this VM.
@@ -23,8 +23,8 @@ if [[ -z "${DOMAIN}" ]]; then
   exit 1
 fi
 
-read -r -p "Git repository URL (HTTPS) [https://github.com/arun4012/CareerOS.git]: " REPO_URL
-REPO_URL="${REPO_URL:-https://github.com/arun4012/CareerOS.git}"
+read -r -p "Git repository URL (HTTPS) [https://github.com/arun4012/Shortlist.git]: " REPO_URL
+REPO_URL="${REPO_URL:-https://github.com/arun4012/Shortlist.git}"
 
 read -r -p "Basic Auth username [admin]: " AUTH_USER
 AUTH_USER="${AUTH_USER:-admin}"
@@ -103,7 +103,7 @@ fi
 ENV_FILE="${APP_DIR}/backend/.env"
 if [[ ! -f "${ENV_FILE}" ]]; then
   cat > "${ENV_FILE}" <<EOF
-APP_DISPLAY_NAME=CareerOS AI
+APP_DISPLAY_NAME=Shortlist
 API_PREFIX=/api/v1
 ENVIRONMENT=production
 CORS_ORIGINS=https://${DOMAIN}
@@ -133,7 +133,7 @@ npx ng build
 echo "==> Installing systemd service (careeros-api)"
 sudo tee /etc/systemd/system/careeros-api.service >/dev/null <<EOF
 [Unit]
-Description=CareerOS AI FastAPI Backend
+Description=Shortlist FastAPI Backend
 After=network.target
 
 [Service]

@@ -1,42 +1,45 @@
 @if (loading() || running() || deciding()) {
-  <mat-progress-bar mode="indeterminate" class="loading-bar" aria-label="Working" />
+  <mat-progress-bar
+    mode="indeterminate"
+    class="loading-bar"
+    [attr.aria-label]="
+      running() ? 'Running preparation workflow' : deciding() ? 'Saving decision' : 'Loading workflows'
+    "
+  />
 }
 
 @if (errorMessage(); as error) {
-  <mat-card appearance="outlined" class="error-card" role="alert">
-    <mat-card-content>{{ error }}</mat-card-content>
-  </mat-card>
+  <app-feedback-banner
+    variant="error"
+    [message]="error"
+    [showRetry]="true"
+    (retry)="loadAll()"
+  />
 }
 
 @if (statusMessage(); as msg) {
-  <mat-card appearance="outlined" class="success-card" role="status">
-    <mat-card-content>{{ msg }}</mat-card-content>
-  </mat-card>
+  <app-feedback-banner
+    variant="success"
+    [message]="msg"
+    [dismissible]="true"
+    (dismiss)="statusMessage.set(null)"
+  />
 }
 
 <mat-card appearance="outlined" class="panel-card">
   <mat-card-header>
-    <mat-card-title>Job Opportunity Preparation Workflow</mat-card-title>
+    <h2 mat-card-title>Job Opportunity Preparation Workflow</h2>
   </mat-card-header>
   <mat-card-content>
-    <div class="mode-toggle" role="group" aria-label="Job source">
-      <button
-        mat-stroked-button
-        type="button"
-        [class.mode-active]="jdSourceMode() === 'saved'"
-        (click)="jdSourceMode.set('saved')"
-      >
-        Saved application
-      </button>
-      <button
-        mat-stroked-button
-        type="button"
-        [class.mode-active]="jdSourceMode() === 'paste'"
-        (click)="jdSourceMode.set('paste')"
-      >
-        Paste JD
-      </button>
-    </div>
+    <mat-button-toggle-group
+      class="mode-toggle-group"
+      [value]="jdSourceMode()"
+      (change)="jdSourceMode.set($event.value)"
+      aria-label="Job source"
+    >
+      <mat-button-toggle value="saved">Saved application</mat-button-toggle>
+      <mat-button-toggle value="paste">Paste JD</mat-button-toggle>
+    </mat-button-toggle-group>
 
     <div class="form-grid">
       @if (jdSourceMode() === 'saved') {
@@ -47,6 +50,11 @@
               <mat-option [value]="job.id">{{ job.job_title }} — {{ job.company }}</mat-option>
             }
           </mat-select>
+          @if (jobs().length === 0) {
+            <mat-hint>No saved applications yet. Switch to Paste JD.</mat-hint>
+          } @else if (jobsTotal() > jobs().length) {
+            <mat-hint>Showing first 100 saved applications — use Paste JD for older roles.</mat-hint>
+          }
         </mat-form-field>
       } @else {
         <mat-form-field appearance="outline" class="span-2">
@@ -64,7 +72,7 @@
       <mat-form-field appearance="outline">
         <mat-label>Resume (optional)</mat-label>
         <mat-select [value]="selectedResumeId()" (selectionChange)="selectedResumeId.set($event.value)">
-          <mat-option [value]="null">Latest / None</mat-option>
+          <mat-option [value]="null">None (JD only)</mat-option>
           @for (resume of resumes(); track resume.id) {
             <mat-option [value]="resume.id">{{ resume.file_name }} (v{{ resume.version }})</mat-option>
           }
@@ -81,10 +89,14 @@
           [ngModel]="days()"
           (ngModelChange)="days.set($event)"
         />
+        <mat-hint>Enter 1–14 days</mat-hint>
       </mat-form-field>
     </div>
 
     <div class="action-bar">
+      @if (startPrerequisiteHint(); as hint) {
+        <p class="inline-helper">{{ hint }}</p>
+      }
       <button
         mat-flat-button
         color="primary"
@@ -102,26 +114,40 @@
 @if (activeWorkflow(); as run) {
   <mat-card appearance="outlined" class="panel-card" data-testid="active-workflow-card">
     <mat-card-header>
-      <mat-card-title class="wf-title-row">
+      <h2 mat-card-title class="wf-title-row">
         <span>Workflow Run #{{ run.id }}</span>
         <span class="status-badge" [class]="getStatusBadgeClass(run.workflow_status)">
           {{ formatWorkflowStatus(run.workflow_status) }}
         </span>
-      </mat-card-title>
+      </h2>
+      @if (run.result_data?.steps_completed; as steps) {
+        <mat-card-subtitle class="tabular-nums">
+          {{ steps.length }} of {{ totalWorkflowSteps }} steps recorded
+          @if (run.result_data?.saved_task_ids; as savedIds) {
+            · {{ savedIds.length }} task{{ savedIds.length === 1 ? '' : 's' }} saved
+          }
+        </mat-card-subtitle>
+      }
     </mat-card-header>
     <mat-card-content class="wf-body">
       @if (run.result_data?.error; as wfError) {
-        <div class="inline-error" role="alert">{{ wfError }}</div>
+        <app-feedback-banner variant="error" [message]="wfError" />
       }
 
-      @if (run.result_data?.steps_completed; as steps) {
-        <div>
-          <h3>Workflow Progress</h3>
-          <ol class="steps-list" data-testid="workflow-steps">
-            @for (step of steps; track step) {
-              <li>{{ formatStep(step) }}</li>
-            }
-          </ol>
+      @if (run.workflow_status === 'awaiting_approval' && run.result_data?.proposed_tasks; as proposed) {
+        <div class="jump-approval-bar" role="status">
+          <span>
+            <strong>Action required:</strong> {{ proposed.length }} proposed learning task{{ proposed.length === 1 ? '' : 's' }} awaiting your review.
+          </span>
+          <button mat-stroked-button type="button" (click)="scrollToApprovalPanel()">
+            Review tasks
+          </button>
+        </div>
+      }
+
+      @if (run.result_data?.decision_note; as note) {
+        <div class="decision-note-box">
+          <strong>Decision note:</strong> {{ note }}
         </div>
       }
 
@@ -130,67 +156,137 @@
           <div>
             <h3>Identified Skill Gaps</h3>
             <div class="chip-row">
-              @for (item of missing; track item.skill) {
-                <span class="status-badge status-rejected">{{ item.skill }}</span>
+              @for (item of missing; track $index + '-' + item.skill) {
+                <span class="status-badge" [class]="getEvidenceBadgeClass(item.evidence_level)">
+                  {{ item.skill }}
+                </span>
               }
             </div>
           </div>
         }
       }
 
-      @if (run.result_data?.career_notes_used; as notes) {
-        @if (notes.length > 0) {
-          <div>
-            <h3>Career Notes Retrieved (RAG)</h3>
-            <ul class="plain-list">
-              @for (note of notes; track note.file_name + note.excerpt) {
-                <li>
-                  <strong>{{ note.file_name }}</strong>
-                  ({{ note.relevance_score * 100 | number: '1.0-0' }}%): {{ note.excerpt }}
-                </li>
-              }
-            </ul>
-          </div>
+      <mat-accordion class="flat-expansion" multi>
+        @if (run.result_data?.steps_completed; as steps) {
+          @if (steps.length > 0) {
+            <mat-expansion-panel>
+              <mat-expansion-panel-header>
+                <mat-panel-title>Workflow Progress ({{ steps.length }} steps)</mat-panel-title>
+              </mat-expansion-panel-header>
+              <ol class="steps-list" data-testid="workflow-steps">
+                @for (step of steps; track $index + '-' + step) {
+                  <li>{{ formatStep(step) }}</li>
+                }
+              </ol>
+            </mat-expansion-panel>
+          }
         }
-      }
 
-      @if (run.result_data?.preparation_plan; as plan) {
-        @if (plan.length > 0) {
-          <div>
-            <h3>Preparation Plan</h3>
-            <div class="plan-grid">
-              @for (day of plan; track day.day) {
-                <div class="plan-day">
-                  <strong>Day {{ day.day }}: {{ day.focus }}</strong>
-                  <ul class="plain-list">
-                    @for (act of day.activities; track act) {
-                      <li>{{ act }}</li>
-                    }
-                  </ul>
-                </div>
-              }
-            </div>
-          </div>
+        @if (run.result_data?.career_notes_used; as notes) {
+          @if (notes.length > 0) {
+            <mat-expansion-panel>
+              <mat-expansion-panel-header>
+                <mat-panel-title>Career Notes Retrieved ({{ notes.length }})</mat-panel-title>
+              </mat-expansion-panel-header>
+              <ul class="plain-list">
+                @for (note of notes; track $index) {
+                  <li>
+                    <strong class="wrap-text">{{ note.file_name }}</strong>
+                    <span class="tabular-nums"> (Relevance {{ note.relevance_score * 100 | number: '1.0-0' }}%)</span>:
+                    {{ note.excerpt }}
+                  </li>
+                }
+              </ul>
+            </mat-expansion-panel>
+          }
         }
-      }
+
+        @if (run.result_data?.interview_questions; as questions) {
+          @if (questions.length > 0) {
+            <mat-expansion-panel>
+              <mat-expansion-panel-header>
+                <mat-panel-title>Generated Interview Questions ({{ questions.length }})</mat-panel-title>
+              </mat-expansion-panel-header>
+              <ul class="plain-list">
+                @for (q of questions; track $index) {
+                  <li>
+                    {{ q.question }}
+                    <span class="meta-inline">
+                      ({{ formatEnumLabel(q.category) }} · {{ formatEnumLabel(q.difficulty) }})
+                    </span>
+                  </li>
+                }
+              </ul>
+            </mat-expansion-panel>
+          }
+        }
+
+        @if (run.result_data?.learning_recommendations; as recs) {
+          @if (recs.length > 0) {
+            <mat-expansion-panel>
+              <mat-expansion-panel-header>
+                <mat-panel-title>Learning Recommendations ({{ recs.length }})</mat-panel-title>
+              </mat-expansion-panel-header>
+              <ul class="plain-list">
+                @for (rec of recs; track $index) {
+                  <li>{{ rec }}</li>
+                }
+              </ul>
+            </mat-expansion-panel>
+          }
+        }
+
+        @if (run.result_data?.preparation_plan; as plan) {
+          @if (plan.length > 0) {
+            <mat-expansion-panel [expanded]="run.workflow_status !== 'awaiting_approval'">
+              <mat-expansion-panel-header>
+                <mat-panel-title>Preparation Plan ({{ plan.length }} days)</mat-panel-title>
+              </mat-expansion-panel-header>
+              <div class="plan-grid">
+                @for (day of plan; track $index + '-' + day.day) {
+                  <div class="plan-day">
+                    <strong class="wrap-text">Day {{ day.day }}: {{ day.focus }}</strong>
+                    <ul class="plain-list">
+                      @for (act of day.activities; track $index) {
+                        <li>{{ act }}</li>
+                      }
+                    </ul>
+                  </div>
+                }
+              </div>
+            </mat-expansion-panel>
+          }
+        }
+      </mat-accordion>
 
       @if (run.workflow_status === 'awaiting_approval' && run.result_data?.proposed_tasks; as proposed) {
         <div class="approval-box" data-testid="approval-panel">
-          <h3>Approval Required — Proposed Learning Tasks</h3>
+          <div class="approval-header">
+            <h3>Approval Required — Proposed Learning Tasks</h3>
+            <div class="select-helpers">
+              <button mat-button type="button" (click)="selectAllProposedTasks()">Select all</button>
+              <button mat-button type="button" (click)="clearProposedTasks()">Clear</button>
+            </div>
+          </div>
           <p class="approval-hint">
             Select the tasks you want to save. Nothing is written to your records until you approve.
           </p>
 
           <div class="proposed-list">
-            @for (task of proposed; track task.title; let idx = $index) {
+            @for (task of proposed; track $index + '-' + task.title; let idx = $index) {
               <div class="proposed-item">
-                <mat-checkbox
-                  [checked]="selectedTaskIndices().has(idx)"
-                  (change)="toggleProposedTask(idx, $event.checked)"
-                  [attr.data-testid]="'proposed-task-' + idx"
-                >
-                  <strong>{{ task.title }}</strong>
-                </mat-checkbox>
+                <div class="proposed-item-top">
+                  <mat-checkbox
+                    [checked]="selectedTaskIndices().has(idx)"
+                    (change)="toggleProposedTask(idx, $event.checked)"
+                    [attr.data-testid]="'proposed-task-' + idx"
+                  >
+                    <strong class="wrap-text">{{ task.title }}</strong>
+                  </mat-checkbox>
+                  @if (task.due_date) {
+                    <span class="due-pill tabular-nums">Due {{ task.due_date | date: 'mediumDate' }}</span>
+                  }
+                </div>
                 <p class="task-desc">{{ task.description }}</p>
               </div>
             }
@@ -206,12 +302,15 @@
           </mat-form-field>
 
           <div class="approval-actions">
+            @if (selectedTaskIndices().size === 0 && !deciding()) {
+              <p class="inline-helper">Select at least one task to approve, or reject.</p>
+            }
             <button
               mat-stroked-button
               type="button"
-              class="btn-danger-text"
+              class="btn-danger-outlined"
               [disabled]="deciding()"
-              (click)="rejectActiveWorkflow()"
+              (click)="confirmRejectActiveWorkflow()"
               data-testid="reject-workflow-btn"
             >
               Reject
@@ -224,7 +323,11 @@
               (click)="approveActiveWorkflow()"
               data-testid="approve-workflow-btn"
             >
-              {{ deciding() ? 'Saving...' : 'Approve Selected Tasks' }}
+              {{
+                deciding()
+                  ? 'Saving...'
+                  : 'Approve (' + selectedTaskIndices().size + ') Selected Task' + (selectedTaskIndices().size === 1 ? '' : 's')
+              }}
             </button>
           </div>
         </div>
@@ -236,7 +339,7 @@
 <div class="bottom-grid">
   <mat-card appearance="outlined" class="panel-card">
     <mat-card-header>
-      <mat-card-title>Workflow History</mat-card-title>
+      <h2 mat-card-title>Workflow History</h2>
     </mat-card-header>
     <mat-card-content>
       @if (workflows().length === 0) {
@@ -244,8 +347,11 @@
       } @else {
         <ul class="list-rows" data-testid="workflow-history-list">
           @for (wf of workflows(); track wf.id) {
-            <li class="row-item">
-              <div>
+            <li
+              class="row-item"
+              [class.row-item-active]="activeWorkflow()?.id === wf.id"
+            >
+              <div class="wrap-text">
                 <div class="row-title">Run #{{ wf.id }}</div>
                 <div class="row-meta tabular-nums">
                   {{ normalizeUtcTimestamp(wf.created_at) | date: 'medium' }}
@@ -255,7 +361,15 @@
                 <span class="status-badge" [class]="getStatusBadgeClass(wf.workflow_status)">
                   {{ formatWorkflowStatus(wf.workflow_status) }}
                 </span>
-                <button mat-button type="button" (click)="openWorkflow(wf.id)">View</button>
+                <button
+                  mat-button
+                  type="button"
+                  [attr.aria-current]="activeWorkflow()?.id === wf.id ? 'true' : null"
+                  [attr.aria-label]="'View workflow run number ' + wf.id"
+                  (click)="openWorkflow(wf.id)"
+                >
+                  {{ activeWorkflow()?.id === wf.id ? 'Viewing' : 'View' }}
+                </button>
               </div>
             </li>
           }
@@ -266,7 +380,7 @@
 
   <mat-card appearance="outlined" class="panel-card">
     <mat-card-header class="tasks-header">
-      <mat-card-title>Approved Learning Tasks</mat-card-title>
+      <h2 mat-card-title>Approved Learning Tasks</h2>
       <mat-form-field appearance="outline" class="filter-field" subscriptSizing="dynamic">
         <mat-label>Status</mat-label>
         <mat-select
@@ -299,6 +413,7 @@
               <mat-form-field appearance="outline" class="status-select" subscriptSizing="dynamic">
                 <mat-select
                   [value]="task.status"
+                  [attr.aria-label]="'Status for ' + task.title"
                   (selectionChange)="updateTaskStatus(task.id, $event.value)"
                   [attr.data-testid]="'task-status-' + task.id"
                 >

@@ -32,3 +32,6 @@ Thumbs.db
 # Session handoff notes
 HANDOFF.md
 HANDOFF.auto.md
+
+# Local agent skills
+.agent/

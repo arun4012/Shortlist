@@ -76,4 +76,32 @@ describe('LoginPage', () => {
       'Invalid username or password.',
     );
   });
+
+  it('blocks whitespace-only username and toggles password visibility', () => {
+    const { fixture, authMock } = setup(
+      of({ access_token: 'tok', token_type: 'bearer', expires_in: 3600, username: 'admin' }),
+    );
+    const el = fixture.nativeElement as HTMLElement;
+    const userInput = el.querySelector('[data-testid="login-username"]') as HTMLInputElement;
+    const passInput = el.querySelector('[data-testid="login-password"]') as HTMLInputElement;
+    const toggleBtn = el.querySelector('.pw-toggle') as HTMLButtonElement;
+
+    expect(passInput.type).toBe('password');
+    toggleBtn.click();
+    fixture.detectChanges();
+    expect(passInput.type).toBe('text');
+
+    userInput.value = '   ';
+    userInput.dispatchEvent(new Event('input'));
+    passInput.value = '';
+    passInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(authMock.login).not.toHaveBeenCalled();
+    expect(el.textContent).toContain('Enter your username.');
+    expect(el.textContent).toContain('Enter your password.');
+  });
 });

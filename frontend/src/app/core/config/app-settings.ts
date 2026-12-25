@@ -9,6 +9,6 @@ export interface AppSettings {
  * Single frontend location for the application display name and API base URL.
  */
 export const APP_SETTINGS: AppSettings = {
-  displayName: 'CareerOS AI',
+  displayName: 'Shortlist',
   apiBaseUrl: environment.apiBaseUrl,
 };

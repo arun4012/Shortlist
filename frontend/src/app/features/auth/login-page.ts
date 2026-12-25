@@ -8,8 +8,12 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router } from '@angular/router';
 
-import { APP_SETTINGS } from '../../core/config/app-settings';
 import { AuthService } from '../../core/auth/auth.service';
+import { APP_SETTINGS } from '../../core/config/app-settings';
+import { extractApiErrorMessage } from '../../core/services/api-error.util';
+import { BrandMark } from '../../shared/brand-mark/brand-mark';
+import { FeedbackBanner } from '../../shared/feedback-banner/feedback-banner';
+import { nonBlankValidator } from '../../shared/job-validators';
 
 @Component({
   selector: 'app-login-page',
@@ -20,6 +24,8 @@ import { AuthService } from '../../core/auth/auth.service';
     MatFormFieldModule,
     MatInputModule,
     MatProgressBarModule,
+    BrandMark,
+    FeedbackBanner,
   ],
   templateUrl: './login-page.html',
   styleUrl: './login-page.scss',
@@ -30,11 +36,13 @@ export class LoginPage implements OnInit {
   private readonly router = inject(Router);
 
   protected readonly appDisplayName = APP_SETTINGS.displayName;
+  protected readonly checkingStatus = signal(true);
   protected readonly submitting = signal(false);
+  protected readonly showPassword = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly form = this.fb.nonNullable.group({
-    username: ['', [Validators.required]],
+    username: ['', [nonBlankValidator()]],
     password: ['', [Validators.required]],
   });
 
@@ -42,8 +50,14 @@ export class LoginPage implements OnInit {
     this.auth.ensureStatusLoaded().subscribe((status) => {
       if (!status.auth_enabled || status.authenticated) {
         void this.router.navigate(['/dashboard']);
+        return;
       }
+      this.checkingStatus.set(false);
     });
+  }
+
+  protected togglePasswordVisibility(): void {
+    this.showPassword.update((visible) => !visible);
   }
 
   protected submit(): void {
@@ -63,19 +77,11 @@ export class LoginPage implements OnInit {
       },
       error: (err: unknown) => {
         this.submitting.set(false);
-        if (err instanceof HttpErrorResponse) {
-          if (err.status === 401) {
-            this.errorMessage.set('Invalid username or password.');
-          } else if (err.status === 0) {
-            this.errorMessage.set('Unable to reach the backend server. Ensure the API is running.');
-          } else {
-            const detail =
-              typeof err.error?.detail === 'string' ? err.error.detail : 'Sign in failed.';
-            this.errorMessage.set(detail);
-          }
-        } else {
-          this.errorMessage.set('Sign in failed.');
+        if (err instanceof HttpErrorResponse && err.status === 401) {
+          this.errorMessage.set('Invalid username or password.');
+          return;
         }
+        this.errorMessage.set(extractApiErrorMessage(err));
       },
     });
   }

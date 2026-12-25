@@ -104,7 +104,7 @@ def build_settings(env_file: Path = BACKEND_DIR / ".env") -> Settings:
     raw_chroma_dir = os.getenv("CHROMA_DIR", default_chroma_dir).strip() or default_chroma_dir
 
     return Settings(
-        app_display_name=os.getenv("APP_DISPLAY_NAME", "CareerOS AI").strip() or "CareerOS AI",
+        app_display_name=os.getenv("APP_DISPLAY_NAME", "Shortlist").strip() or "Shortlist",
         api_prefix=raw_api_prefix.rstrip("/"),
         database_url=_resolve_database_url(raw_db_url),
         cors_origins=_parse_origins(os.getenv("CORS_ORIGINS", "http://localhost:4200")),

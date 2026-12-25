@@ -4,6 +4,9 @@
     <p>Overview of your job applications, interviews, and follow-ups.</p>
   </div>
   <div class="header-actions">
+    @if (lastUpdated(); as updated) {
+      <span class="updated-meta tabular-nums">Updated {{ updated | date: 'shortTime' }}</span>
+    }
     <button mat-stroked-button type="button" (click)="loadDashboard()" [disabled]="loading()">
       Refresh
     </button>
@@ -18,10 +21,30 @@
 }
 
 @if (errorMessage(); as error) {
-  <mat-card appearance="outlined" class="error-card" role="alert">
-    <mat-card-content class="error-content">
-      <span>{{ error }}</span>
-      <button mat-stroked-button type="button" (click)="loadDashboard()">Retry</button>
+  <app-feedback-banner
+    variant="error"
+    [message]="stats() ? error + ' Showing previously loaded data.' : error"
+    [showRetry]="true"
+    (retry)="loadDashboard()"
+  />
+}
+
+@if (loading() && !stats()) {
+  <div class="kpi-grid" aria-hidden="true">
+    @for (n of [1, 2, 3]; track n) {
+      <mat-card appearance="outlined" class="kpi-card">
+        <mat-card-content>
+          <span class="skeleton-block skel-label"></span>
+          <span class="skeleton-block skel-value"></span>
+        </mat-card-content>
+      </mat-card>
+    }
+  </div>
+  <mat-card appearance="outlined" class="skeleton-table-card" aria-hidden="true">
+    <mat-card-content>
+      <span class="skeleton-block skel-row"></span>
+      <span class="skeleton-block skel-row"></span>
+      <span class="skeleton-block skel-row"></span>
     </mat-card-content>
   </mat-card>
 }
@@ -31,7 +54,7 @@
     <mat-card appearance="outlined" class="kpi-card">
       <mat-card-content>
         <div class="kpi-label">Total Applications</div>
-        <div class="kpi-value" data-testid="total-applications">
+        <div class="kpi-value tabular-nums" data-testid="total-applications">
           {{ currentStats.total_applications }}
         </div>
       </mat-card-content>
@@ -40,44 +63,91 @@
     <mat-card appearance="outlined" class="kpi-card">
       <mat-card-content>
         <div class="kpi-label">Upcoming Interviews</div>
-        <div class="kpi-value" data-testid="upcoming-interviews-count">
+        <div class="kpi-value tabular-nums" data-testid="upcoming-interviews-count">
           {{ currentStats.upcoming_interviews.length }}
         </div>
       </mat-card-content>
     </mat-card>
 
-    <mat-card appearance="outlined" class="kpi-card">
+    <mat-card
+      appearance="outlined"
+      class="kpi-card"
+      [class.kpi-card-attention]="overdueFollowUpsCount() > 0"
+    >
       <mat-card-content>
         <div class="kpi-label">Pending Follow-ups</div>
-        <div class="kpi-value" data-testid="pending-follow-ups-count">
-          {{ currentStats.pending_follow_ups_count }}
+        <div class="kpi-value-row">
+          <div class="kpi-value tabular-nums" data-testid="pending-follow-ups-count">
+            {{ currentStats.pending_follow_ups_count }}
+          </div>
+          @if (overdueFollowUpsCount() > 0) {
+            <span class="status-badge status-rejected tabular-nums">
+              {{ overdueFollowUpsCount() }} overdue
+            </span>
+          }
         </div>
       </mat-card-content>
     </mat-card>
   </section>
 
-  <section class="section-block" aria-label="Applications by status">
-    <h2 class="section-title">Applications by Status</h2>
-    <div class="status-grid">
-      @for (item of statusBreakdown(); track item.status) {
-        <mat-card appearance="outlined" class="status-card">
-          <mat-card-content class="status-card-content">
+  @if (currentStats.total_applications === 0) {
+    <mat-card appearance="outlined" class="onboarding-card">
+      <mat-card-content class="onboarding-body">
+        <div>
+          <h2 class="onboarding-title">Start tracking your job search</h2>
+          <p class="empty-state">
+            Add your first job application to track interviews, follow-up dates, and status changes — or compare a resume against a pasted job description in the AI Career Analyzer.
+          </p>
+        </div>
+        <div class="onboarding-actions">
+          <a mat-flat-button color="primary" routerLink="/jobs/new">Add First Application</a>
+          <a mat-stroked-button routerLink="/analyzer">Open AI Career Analyzer</a>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  } @else {
+    <section class="section-block" aria-label="Applications by status">
+      <div class="status-strip-header">
+        <h2 class="section-heading">Applications by Status</h2>
+        @if (selectedStatus()) {
+          <button
+            mat-button
+            type="button"
+            class="clear-status-btn"
+            (click)="selectedStatus.set('')"
+          >
+            Clear filter
+          </button>
+        }
+      </div>
+      <div class="status-strip" role="group" aria-label="Filter applications by status">
+        @for (item of statusBreakdown(); track item.status) {
+          <button
+            type="button"
+            class="status-chip"
+            [class.status-chip-active]="selectedStatus() === item.status"
+            [attr.aria-pressed]="selectedStatus() === item.status"
+            (click)="toggleStatusFilter(item.status)"
+          >
             <span class="status-badge" [class]="getStatusCssClass(item.status)">
               {{ item.status }}
             </span>
-            <span class="status-count">{{ item.count }}</span>
-          </mat-card-content>
-        </mat-card>
-      }
-    </div>
-  </section>
+            <span class="status-count tabular-nums">{{ item.count }}</span>
+          </button>
+        }
+      </div>
+    </section>
 
-  <app-applications-list (applicationsChanged)="loadDashboard()" />
+    <app-applications-list
+      [(statusFilter)]="selectedStatus"
+      (applicationsChanged)="loadDashboard()"
+    />
+  }
 
   <div class="panels-grid">
     <mat-card appearance="outlined" class="panel-card">
       <mat-card-header>
-        <mat-card-title>Upcoming Interviews</mat-card-title>
+        <h2 mat-card-title>Upcoming Interviews</h2>
       </mat-card-header>
       <mat-card-content>
         @if (currentStats.upcoming_interviews.length === 0) {
@@ -105,10 +175,17 @@
 
     <mat-card appearance="outlined" class="panel-card">
       <mat-card-header>
-        <mat-card-title>Pending Follow-ups</mat-card-title>
+        <h2 mat-card-title>Pending Follow-ups</h2>
       </mat-card-header>
       <mat-card-content>
-        @if (followUps().length === 0) {
+        @if (followUpsError(); as fuError) {
+          <app-feedback-banner
+            variant="error"
+            [message]="fuError"
+            [showRetry]="true"
+            (retry)="loadDashboard()"
+          />
+        } @else if (followUps().length === 0) {
           <p class="empty-state">No pending follow-ups.</p>
         } @else {
           <ul class="item-list" data-testid="follow-ups-list">
@@ -122,14 +199,18 @@
                       · {{ item.recruiter_name }}
                     }
                     @if (item.recruiter_email) {
-                      ({{ item.recruiter_email }})
+                      @if (isSafeMailtoEmail(item.recruiter_email)) {
+                        · <a class="inline-email" [href]="'mailto:' + item.recruiter_email">{{ item.recruiter_email }}</a>
+                      } @else {
+                        · {{ item.recruiter_email }}
+                      }
                     }
                   </span>
                 </div>
                 <div class="item-meta">
                   <span class="meta-date">{{ item.follow_up_date | date: 'mediumDate' }}</span>
                   @if (item.is_overdue) {
-                    <span class="overdue-badge">Overdue</span>
+                    <span class="status-badge status-rejected">Overdue</span>
                   }
                 </div>
               </li>
@@ -141,7 +222,7 @@
 
     <mat-card appearance="outlined" class="panel-card">
       <mat-card-header>
-        <mat-card-title>Recently Added Applications</mat-card-title>
+        <h2 mat-card-title>Recently Added Applications</h2>
       </mat-card-header>
       <mat-card-content>
         @if (currentStats.recently_added.length === 0) {
@@ -171,18 +252,23 @@
 
     <mat-card appearance="outlined" class="panel-card">
       <mat-card-header>
-        <mat-card-title>Recent AI Analysis Activity</mat-card-title>
+        <h2 mat-card-title>Recent AI Analysis Activity</h2>
       </mat-card-header>
       <mat-card-content>
         @if (currentStats.recent_ai_activity.length === 0) {
-          <p class="empty-state" data-testid="ai-activity-empty">
-            No AI analysis activity yet. Resume and job description analyses will appear here once Module 2 is enabled.
-          </p>
+          <div class="empty-state-block">
+            <p class="empty-state" data-testid="ai-activity-empty">
+              No AI analysis activity yet. Run a resume match or interview prep session to see your latest activity here.
+            </p>
+            <a mat-stroked-button routerLink="/analyzer">Open AI Career Analyzer</a>
+          </div>
         } @else {
           <ul class="item-list">
             @for (entry of currentStats.recent_ai_activity; track entry.id) {
               <li class="item-row">
-                <a class="item-title item-link" routerLink="/analyzer">{{ entry.analysis_type }}</a>
+                <a class="item-title item-link" routerLink="/analyzer">
+                  {{ formatEnumLabel(entry.analysis_type) }}
+                </a>
                 <span class="meta-date">{{ normalizeUtcTimestamp(entry.created_at) | date: 'medium' }}</span>
               </li>
             }

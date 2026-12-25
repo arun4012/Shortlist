@@ -3,129 +3,201 @@
     <h1>Career AI Agent</h1>
     <p>Ask read-only questions about your career data or run approval-based preparation workflows.</p>
   </div>
-  <button mat-stroked-button type="button" (click)="startNewConversation()">
-    New Chat
-  </button>
+  <div class="header-actions">
+    <button mat-stroked-button type="button" (click)="refreshActiveTab()" [disabled]="loading()">
+      Refresh
+    </button>
+  </div>
 </section>
 
-@if (loading() || sending()) {
-  <mat-progress-bar mode="indeterminate" class="loading-bar" aria-label="Working" />
-}
+<div class="privacy-notice" role="note" data-testid="agent-privacy-notice">
+  <svg class="privacy-notice-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" />
+    <path d="M12 10v6M12 7.5h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+  </svg>
+  <span>
+    Selected career data, resumes, and job descriptions may be sent to the configured external LLM provider. Read-only chat includes an offline fallback when no API key is configured; preparation workflows require an active LLM key and always pause for your approval before saving tasks.
+  </span>
+</div>
 
-@if (errorMessage(); as error) {
-  <mat-card appearance="outlined" class="error-card" role="alert">
-    <mat-card-content>{{ error }}</mat-card-content>
-  </mat-card>
-}
-
-<mat-tab-group animationDuration="150ms">
+<mat-tab-group
+  class="workspace-tabs"
+  [animationDuration]="tabAnimationDuration"
+  [selectedIndex]="activeTabIndex()"
+  (selectedIndexChange)="onTabIndexChange($event)"
+>
   <mat-tab label="Chat">
-    <div class="tab-content chat-layout">
-      <mat-card appearance="outlined" class="history-panel">
-        <mat-card-header>
-          <mat-card-title>Conversations</mat-card-title>
-        </mat-card-header>
-        <mat-card-content>
-          @if (conversations().length === 0) {
-            <p class="empty-state">No conversations yet.</p>
-          } @else {
-            <ul class="convo-list" data-testid="conversations-list">
-              @for (convo of conversations(); track convo.id) {
-                <li>
-                  <button
-                    type="button"
-                    class="convo-item"
-                    [class.convo-active]="activeConversationId() === convo.id"
-                    (click)="openConversation(convo.id)"
-                  >
-                    <span class="convo-title">{{ convo.title }}</span>
-                    <span class="convo-date tabular-nums">
-                      {{ normalizeUtcTimestamp(convo.updated_at) | date: 'shortDate' }}
-                    </span>
-                  </button>
-                </li>
-              }
-            </ul>
-          }
-        </mat-card-content>
-      </mat-card>
+    <div class="tab-content">
+      @if (loading() || sending()) {
+        <mat-progress-bar
+          mode="indeterminate"
+          class="loading-bar"
+          [attr.aria-label]="sending() ? 'Sending message' : 'Loading conversations'"
+        />
+      }
 
-      <mat-card appearance="outlined" class="chat-panel">
-        <mat-card-content class="chat-panel-body">
-          <div class="prompts-row" aria-label="Example prompts">
-            @for (prompt of examplePrompts; track prompt) {
+      @if (errorMessage(); as error) {
+        <app-feedback-banner
+          variant="error"
+          [message]="error"
+          [showRetry]="true"
+          (retry)="loadConversations()"
+        />
+      }
+
+      <div class="chat-layout">
+        <mat-card appearance="outlined" class="history-panel">
+          <mat-card-header>
+            <h2 mat-card-title>Conversations</h2>
+          </mat-card-header>
+          <mat-card-content>
+            <button
+              mat-stroked-button
+              type="button"
+              class="new-chat-btn"
+              data-testid="new-chat-btn"
+              (click)="startNewConversation()"
+            >
+              <span class="btn-icon-label">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+                <span>New Chat</span>
+              </span>
+            </button>
+            @if (conversations().length === 0) {
+              <p class="empty-state sidebar-empty">No conversations yet.</p>
+            } @else {
+              <ul class="convo-list" data-testid="conversations-list">
+                @for (convo of conversations(); track convo.id) {
+                  <li>
+                    <button
+                      type="button"
+                      class="convo-item"
+                      [class.convo-active]="activeConversationId() === convo.id"
+                      [attr.aria-current]="activeConversationId() === convo.id ? 'true' : null"
+                      (click)="openConversation(convo.id)"
+                    >
+                      <span class="convo-title">{{ convo.title }}</span>
+                      <span class="convo-date tabular-nums">
+                        {{ normalizeUtcTimestamp(convo.updated_at) | date: 'shortDate' }}
+                      </span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          </mat-card-content>
+        </mat-card>
+
+        <mat-card appearance="outlined" class="chat-panel">
+          <mat-card-content class="chat-panel-body">
+            <div class="mobile-chat-actions">
               <button
                 mat-stroked-button
                 type="button"
-                class="prompt-chip"
-                [disabled]="sending()"
-                (click)="usePrompt(prompt)"
+                class="mobile-new-chat-btn"
+                (click)="startNewConversation()"
               >
-                {{ prompt }}
+                <span class="btn-icon-label">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                  </svg>
+                  <span>New Chat</span>
+                </span>
               </button>
-            }
-          </div>
-
-          <div class="messages-area" data-testid="chat-messages">
-            @if (messages().length === 0) {
-              <p class="empty-state">
-                Start a conversation using a prompt above or type a question below. Chat only uses scoped read-only tools and never modifies records without approval.
-              </p>
-            } @else {
-              @for (msg of messages(); track msg.id) {
-                <div
-                  class="message-bubble"
-                  [class.message-user]="msg.role === 'user'"
-                  [class.message-assistant]="msg.role !== 'user'"
-                >
-                  <div class="message-meta">
-                    <strong>{{ msg.role === 'user' ? 'You' : 'Career Agent' }}</strong>
-                    <span class="tabular-nums">{{ normalizeUtcTimestamp(msg.created_at) | date: 'shortTime' }}</span>
-                  </div>
-                  <p class="message-text">{{ msg.message }}</p>
-                </div>
-              }
-            }
-          </div>
-
-          @if (lastToolsUsed().length > 0) {
-            <div class="tools-used" data-testid="tools-used">
-              Tools used: {{ lastToolsUsed().join(', ') }}
             </div>
-          }
+            <div class="prompts-row" aria-label="Example prompts">
+              @for (prompt of examplePrompts; track prompt) {
+                <button
+                  type="button"
+                  class="prompt-chip"
+                  [disabled]="sending()"
+                  (click)="usePrompt(prompt)"
+                >
+                  {{ prompt }}
+                </button>
+              }
+            </div>
 
-          <div class="composer">
-            <mat-form-field appearance="outline" class="composer-field" subscriptSizing="dynamic">
-              <mat-label>Ask the Career AI Agent</mat-label>
-              <textarea
-                matInput
-                rows="2"
-                [ngModel]="draftMessage()"
-                (ngModelChange)="draftMessage.set($event)"
-                (keydown)="onComposerKeydown($event)"
-                data-testid="agent-chat-input"
-              ></textarea>
-            </mat-form-field>
-            <button
-              mat-flat-button
-              color="primary"
-              type="button"
-              class="send-btn"
-              [disabled]="sending() || !draftMessage().trim()"
-              (click)="sendMessage()"
-              data-testid="agent-send-btn"
+            <div
+              class="messages-area"
+              role="log"
+              aria-live="polite"
+              aria-label="Conversation messages"
+              data-testid="chat-messages"
             >
-              {{ sending() ? 'Sending...' : 'Send' }}
-            </button>
-          </div>
-        </mat-card-content>
-      </mat-card>
+              @if (messages().length === 0 && !sending()) {
+                <p class="empty-state">
+                  Start a conversation using a prompt above or type a question below. Chat only uses scoped read-only tools and never modifies records without approval.
+                </p>
+              } @else {
+                @for (msg of messages(); track msg.id) {
+                  <div
+                    class="message-bubble"
+                    [class.message-user]="msg.role === 'user'"
+                    [class.message-assistant]="msg.role !== 'user'"
+                  >
+                    <div class="message-meta">
+                      <strong>{{ msg.role === 'user' ? 'You' : 'Career Agent' }}</strong>
+                      <span class="tabular-nums">{{ normalizeUtcTimestamp(msg.created_at) | date: 'shortTime' }}</span>
+                    </div>
+                    <p class="message-text">{{ msg.message }}</p>
+                  </div>
+                }
+                @if (sending()) {
+                  <div class="message-bubble message-assistant pending-bubble" aria-live="polite">
+                    <div class="message-meta">
+                      <strong>Career Agent</strong>
+                    </div>
+                    <p class="message-text">Thinking…</p>
+                  </div>
+                }
+              }
+            </div>
+
+            @if (formattedToolsUsed().length > 0) {
+              <div class="tools-used" data-testid="tools-used">
+                Sources checked (latest reply): {{ formattedToolsUsed().join(' · ') }}
+              </div>
+            }
+
+            <div class="composer">
+              <mat-form-field appearance="outline" class="composer-field">
+                <mat-label>Ask the Career AI Agent</mat-label>
+                <textarea
+                  matInput
+                  rows="2"
+                  [ngModel]="draftMessage()"
+                  (ngModelChange)="draftMessage.set($event)"
+                  (keydown)="onComposerKeydown($event)"
+                  data-testid="agent-chat-input"
+                ></textarea>
+                <mat-hint>Enter to send · Shift+Enter for new line</mat-hint>
+              </mat-form-field>
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                class="send-btn"
+                [disabled]="sending() || !draftMessage().trim()"
+                (click)="sendMessage()"
+                data-testid="agent-send-btn"
+              >
+                {{ sending() ? 'Sending...' : 'Send' }}
+              </button>
+            </div>
+          </mat-card-content>
+        </mat-card>
+      </div>
     </div>
   </mat-tab>
 
   <mat-tab label="Preparation Workflow & Tasks">
-    <div class="tab-content">
-      <app-agent-workflow-panel />
-    </div>
+    <ng-template matTabContent>
+      <div class="tab-content">
+        <app-agent-workflow-panel [initialJobId]="initialWorkflowJobId()" />
+      </div>
+    </ng-template>
   </mat-tab>
 </mat-tab-group>

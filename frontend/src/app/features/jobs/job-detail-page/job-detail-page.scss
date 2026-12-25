@@ -1,16 +1,24 @@
 .back-row {
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.6rem;
 }
 
-.loading-bar {
-  margin-bottom: 1rem;
+.fallback-heading {
+  margin: 0 0 1rem;
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--app-text);
 }
 
-.error-card {
-  margin-bottom: 1rem;
-  border-color: #f5c2c7;
-  background-color: var(--app-danger-soft);
-  color: var(--app-danger);
+.skel-title {
+  width: 48%;
+  height: 28px;
+  margin-bottom: 0.6rem;
+}
+
+.skel-sub {
+  width: 32%;
+  height: 18px;
 }
 
 .detail-header {
@@ -19,7 +27,12 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.35rem;
+}
+
+.title-block {
+  min-width: 0;
+  flex: 1 1 280px;
 }
 
 h1 {
@@ -28,36 +41,25 @@ h1 {
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .subtitle-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.6rem;
 }
 
 .company-name {
   font-size: 1rem;
   font-weight: 500;
   color: var(--app-text-muted);
-}
-
-.header-actions {
-  display: flex;
-  gap: 0.5rem;
+  overflow-wrap: anywhere;
 }
 
 .section-card {
   margin-bottom: 1rem;
-}
-
-.section-card mat-card-header {
-  padding: 1.1rem 1.25rem 0.65rem;
-}
-
-.section-card mat-card-content {
-  padding: 0 1.25rem 1.2rem;
 }
 
 .meta-grid {
@@ -69,11 +71,12 @@ h1 {
 .meta-item {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.22rem;
+  min-width: 0;
 }
 
 .meta-label {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--app-text-subtle);
   text-transform: uppercase;
@@ -86,9 +89,13 @@ h1 {
 }
 
 .external-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   color: var(--app-primary);
   text-decoration: none;
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .external-link:hover {
@@ -99,6 +106,7 @@ h1 {
   margin: 0;
   max-width: 72ch;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   line-height: 1.6;
   color: var(--app-text);
 }
@@ -127,15 +135,11 @@ h1 {
 .history-summary {
   color: var(--app-text);
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .history-meta {
   font-size: 0.8rem;
-  color: var(--app-text-muted);
-}
-
-.empty-state {
-  margin: 0;
   color: var(--app-text-muted);
 }
 

@@ -74,8 +74,11 @@ describe('AgentPage', () => {
     const messagesEl = fixture.nativeElement.querySelector('[data-testid="chat-messages"]') as HTMLElement;
     expect(messagesEl.textContent).toContain('Meridian AI');
     expect(messagesEl.querySelector('script')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="agent-privacy-notice"]')?.textContent).toContain(
+      'external LLM provider',
+    );
     expect(fixture.nativeElement.querySelector('[data-testid="tools-used"]')?.textContent).toContain(
-      'list_active_jobs',
+      'List Active Jobs',
     );
   });
 
@@ -93,6 +96,29 @@ describe('AgentPage', () => {
 
     expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
       'Server unavailable',
+    );
+  });
+
+  it('places New Chat inside the Conversations panel and clears the active session on click', () => {
+    const { fixture } = setup();
+    const comp = fixture.componentInstance as unknown as {
+      usePrompt(p: string): void;
+      activeConversationId(): number | null;
+    };
+    comp.usePrompt('Show my active job applications.');
+    fixture.detectChanges();
+    expect(comp.activeConversationId()).toBe(1);
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.page-header')?.textContent).not.toContain('New Chat');
+    const newChatBtn = el.querySelector('.history-panel [data-testid="new-chat-btn"]') as HTMLButtonElement;
+    expect(newChatBtn).not.toBeNull();
+
+    newChatBtn.click();
+    fixture.detectChanges();
+    expect(comp.activeConversationId()).toBeNull();
+    expect(el.querySelector('[data-testid="chat-messages"]')?.textContent).not.toContain(
+      'Meridian AI',
     );
   });
 });

@@ -3,38 +3,60 @@
     <h1>AI Career Analyzer</h1>
     <p>Compare resumes against job descriptions, practice interviews, and query your career documents.</p>
   </div>
-  <button mat-stroked-button type="button" (click)="loadWorkspace()" [disabled]="loading()">
+  <button mat-stroked-button type="button" (click)="refreshActiveView()" [disabled]="loading()">
     Refresh
   </button>
 </section>
 
 <div class="privacy-notice" role="note" data-testid="privacy-notice">
-  Extracted text from selected documents and job descriptions is sent to the configured external LLM provider during analysis. Avoid uploading confidential offer letters or sensitive employment records.
+  <svg class="privacy-notice-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" />
+    <path d="M12 10v6M12 7.5h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+  </svg>
+  <span>
+    Extracted text from selected documents and job descriptions is sent to the configured external LLM provider during analysis. Avoid uploading confidential offer letters or sensitive employment records.
+  </span>
 </div>
 
-@if (loading() || uploadingResume() || analyzing()) {
-  <mat-progress-bar mode="indeterminate" class="loading-bar" aria-label="Working" />
-}
-
-@if (errorMessage(); as error) {
-  <mat-card appearance="outlined" class="feedback-card error-card" role="alert">
-    <mat-card-content>{{ error }}</mat-card-content>
-  </mat-card>
-}
-
-@if (statusMessage(); as msg) {
-  <mat-card appearance="outlined" class="feedback-card success-card" role="status">
-    <mat-card-content>{{ msg }}</mat-card-content>
-  </mat-card>
-}
-
-<mat-tab-group animationDuration="150ms" class="analyzer-tabs">
+<mat-tab-group
+  class="workspace-tabs"
+  [animationDuration]="tabAnimationDuration"
+  (selectedIndexChange)="onTabIndexChange($event)"
+>
   <mat-tab label="Resume & JD Match">
     <div class="tab-content">
+      @if (loading() || uploadingResume() || analyzing() || deletingResume()) {
+        <mat-progress-bar
+          mode="indeterminate"
+          class="loading-bar"
+          [attr.aria-label]="
+            analyzing() ? 'Analyzing match' : uploadingResume() ? 'Uploading resume' : deletingResume() ? 'Deleting resume' : 'Loading workspace'
+          "
+        />
+      }
+
+      @if (errorMessage(); as error) {
+        <app-feedback-banner
+          variant="error"
+          [message]="error"
+          [showRetry]="true"
+          (retry)="loadWorkspace()"
+        />
+      }
+
+      @if (statusMessage(); as msg) {
+        <app-feedback-banner
+          variant="success"
+          [message]="msg"
+          [dismissible]="true"
+          (dismiss)="statusMessage.set(null)"
+        />
+      }
+
       <div class="workspace-grid">
         <mat-card appearance="outlined" class="panel-card">
           <mat-card-header>
-            <mat-card-title>1. Resume</mat-card-title>
+            <h2 mat-card-title>1. Resume</h2>
           </mat-card-header>
           <mat-card-content>
             <div class="upload-row">
@@ -49,7 +71,7 @@
               <button
                 mat-stroked-button
                 type="button"
-                [disabled]="uploadingResume()"
+                [disabled]="uploadingResume() || deletingResume()"
                 (click)="resumeInput.click()"
               >
                 {{ uploadingResume() ? 'Uploading...' : 'Upload PDF / DOCX' }}
@@ -58,12 +80,13 @@
                 mat-button
                 type="button"
                 class="btn-danger-text"
-                [disabled]="selectedResumeId() === null"
+                [disabled]="selectedResumeId() === null || deletingResume()"
                 (click)="confirmDeleteResume()"
               >
-                Delete selected
+                {{ deletingResume() ? 'Deleting...' : 'Delete selected' }}
               </button>
             </div>
+            <p class="upload-hint">Accepted formats: PDF or DOCX, max 5 MB.</p>
 
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>Selected resume</mat-label>
@@ -87,29 +110,22 @@
 
         <mat-card appearance="outlined" class="panel-card">
           <mat-card-header>
-            <mat-card-title>2. Job Description</mat-card-title>
+            <h2 mat-card-title>2. Job Description</h2>
           </mat-card-header>
           <mat-card-content>
-            <div class="mode-toggle" role="group" aria-label="Job description source">
-              <button
-                mat-stroked-button
-                type="button"
-                [class.mode-active]="jdSourceMode() === 'saved'"
-                (click)="jdSourceMode.set('saved')"
-                data-testid="jd-mode-saved"
-              >
+            <mat-button-toggle-group
+              class="mode-toggle-group"
+              [value]="jdSourceMode()"
+              (change)="jdSourceMode.set($event.value)"
+              aria-label="Job description source"
+            >
+              <mat-button-toggle value="saved" data-testid="jd-mode-saved">
                 Saved application
-              </button>
-              <button
-                mat-stroked-button
-                type="button"
-                [class.mode-active]="jdSourceMode() === 'paste'"
-                (click)="jdSourceMode.set('paste')"
-                data-testid="jd-mode-paste"
-              >
+              </mat-button-toggle>
+              <mat-button-toggle value="paste" data-testid="jd-mode-paste">
                 Paste JD
-              </button>
-            </div>
+              </mat-button-toggle>
+            </mat-button-toggle-group>
 
             @if (jdSourceMode() === 'saved') {
               <mat-form-field appearance="outline" class="full-width">
@@ -126,7 +142,9 @@
                   }
                 </mat-select>
                 @if (jobs().length === 0) {
-                  <mat-hint>No saved applications found. Switch to Paste JD.</mat-hint>
+                  <mat-hint>No saved applications yet. Switch to Paste JD.</mat-hint>
+                } @else if (jobsTotal() > jobs().length) {
+                  <mat-hint>Showing first 100 saved applications — use Paste JD for older roles.</mat-hint>
                 }
               </mat-form-field>
             } @else {
@@ -145,7 +163,10 @@
         </mat-card>
       </div>
 
-      <div class="action-bar">
+      <div class="match-action-bar">
+        @if (matchPrerequisiteHint(); as hint) {
+          <p class="inline-helper">{{ hint }}</p>
+        }
         <button
           mat-flat-button
           color="primary"
@@ -160,14 +181,47 @@
 
       @if (activeReport(); as report) {
         <mat-card appearance="outlined" class="report-card" data-testid="match-report">
-          <mat-card-header>
-            <mat-card-title>Match Report #{{ report.id }}</mat-card-title>
-            <mat-card-subtitle class="tabular-nums">
-              {{ normalizeUtcTimestamp(report.created_at) | date: 'medium' }}
-            </mat-card-subtitle>
+          <mat-card-header class="report-header">
+            <div class="wrap-text">
+              <h2 mat-card-title>
+                @if (getJobLabel(report.job_application_id); as label) {
+                  {{ label }} · Report #{{ report.id }}
+                } @else {
+                  Match Report #{{ report.id }}
+                }
+              </h2>
+              <mat-card-subtitle class="tabular-nums">
+                {{ formatEnumLabel(report.analysis_type) }} · {{ normalizeUtcTimestamp(report.created_at) | date: 'medium' }}
+              </mat-card-subtitle>
+            </div>
+            <a
+              mat-stroked-button
+              [routerLink]="['/agent']"
+              [queryParams]="report.job_application_id ? { tab: 'workflow', jobId: report.job_application_id } : { tab: 'workflow' }"
+              data-testid="prep-workflow-link"
+            >
+              Prep Workflow
+            </a>
           </mat-card-header>
 
           <mat-card-content class="report-sections">
+            <div class="report-counts tabular-nums" aria-label="Report summary counts">
+              <span class="count-pill">
+                <strong>{{ report.analysis_result.matching_skills.length }}</strong> matching
+              </span>
+              <span class="count-pill">
+                <strong>{{ report.analysis_result.missing_skills.length }}</strong> missing / weak
+              </span>
+              <span class="count-pill">
+                <strong>{{ report.analysis_result.relevant_keywords.length }}</strong> keywords
+              </span>
+              @if (report.analysis_result.analysis_limitations.length > 0) {
+                <span class="count-pill">
+                  <strong>{{ report.analysis_result.analysis_limitations.length }}</strong> limitations
+                </span>
+              }
+            </div>
+
             <div class="summary-grid">
               <div>
                 <h3>Resume Summary</h3>
@@ -184,6 +238,15 @@
               <p class="prose-text">{{ report.analysis_result.experience_alignment }}</p>
             </div>
 
+            <div class="evidence-legend" aria-label="Evidence level legend">
+              <span class="legend-title">Evidence levels:</span>
+              <span class="status-badge evidence-demonstrated">Demonstrated</span>
+              <span class="status-badge evidence-self-reported">Self-reported</span>
+              <span class="status-badge evidence-learning">Learning</span>
+              <span class="status-badge evidence-insufficient">Insufficiently evidenced</span>
+              <span class="status-badge evidence-missing">Not evidenced</span>
+            </div>
+
             <div class="summary-grid">
               <div>
                 <h3>Matching Skills</h3>
@@ -191,11 +254,11 @@
                   <p class="empty-state">No matching skills identified.</p>
                 } @else {
                   <ul class="detail-list">
-                    @for (item of report.analysis_result.matching_skills; track item.skill) {
+                    @for (item of report.analysis_result.matching_skills; track $index + '-' + item.skill) {
                       <li>
                         <div class="skill-row">
-                          <strong>{{ item.skill }}</strong>
-                          <span class="status-badge status-offer">
+                          <strong class="wrap-text">{{ item.skill }}</strong>
+                          <span class="status-badge" [class]="getEvidenceBadgeClass(item.evidence_level)">
                             {{ formatEvidenceLevel(item.evidence_level) }}
                           </span>
                         </div>
@@ -212,11 +275,11 @@
                   <p class="empty-state">No missing skills flagged.</p>
                 } @else {
                   <ul class="detail-list">
-                    @for (item of report.analysis_result.missing_skills; track item.skill) {
+                    @for (item of report.analysis_result.missing_skills; track $index + '-' + item.skill) {
                       <li>
                         <div class="skill-row">
-                          <strong>{{ item.skill }}</strong>
-                          <span class="status-badge status-rejected">
+                          <strong class="wrap-text">{{ item.skill }}</strong>
+                          <span class="status-badge" [class]="getEvidenceBadgeClass(item.evidence_level)">
                             {{ formatEvidenceLevel(item.evidence_level) }}
                           </span>
                         </div>
@@ -232,60 +295,92 @@
               <div>
                 <h3>Relevant ATS Keywords</h3>
                 <div class="chip-row">
-                  @for (keyword of report.analysis_result.relevant_keywords; track keyword) {
+                  @for (keyword of report.analysis_result.relevant_keywords; track $index + '-' + keyword) {
                     <span class="keyword-pill">{{ keyword }}</span>
                   }
                 </div>
               </div>
             }
 
-            <div class="summary-grid">
-              <div>
-                <h3>Resume Improvement Suggestions</h3>
-                <ul class="plain-list">
-                  @for (suggestion of report.analysis_result.resume_improvement_suggestions; track suggestion) {
-                    <li>{{ suggestion }}</li>
-                  }
-                </ul>
+            @if (
+              report.analysis_result.resume_improvement_suggestions.length > 0 ||
+              report.analysis_result.interview_preparation_topics.length > 0
+            ) {
+              <div class="summary-grid">
+                @if (report.analysis_result.resume_improvement_suggestions.length > 0) {
+                  <div>
+                    <h3>Resume Improvement Suggestions</h3>
+                    <ul class="plain-list">
+                      @for (suggestion of report.analysis_result.resume_improvement_suggestions; track $index) {
+                        <li>{{ suggestion }}</li>
+                      }
+                    </ul>
+                  </div>
+                }
+                @if (report.analysis_result.interview_preparation_topics.length > 0) {
+                  <div>
+                    <h3>Interview Preparation Topics</h3>
+                    <ul class="plain-list">
+                      @for (topic of report.analysis_result.interview_preparation_topics; track $index) {
+                        <li>{{ topic }}</li>
+                      }
+                    </ul>
+                  </div>
+                }
               </div>
-              <div>
-                <h3>Interview Preparation Topics</h3>
-                <ul class="plain-list">
-                  @for (topic of report.analysis_result.interview_preparation_topics; track topic) {
-                    <li>{{ topic }}</li>
-                  }
-                </ul>
-              </div>
-            </div>
+            }
 
-            <div class="summary-grid">
-              <div>
-                <h3>Extracted Job Requirements</h3>
-                <ul class="plain-list">
-                  @for (req of report.analysis_result.jd_extraction.requirements; track req) {
-                    <li>{{ req }}</li>
-                  }
-                </ul>
-              </div>
-              <div>
-                <h3>Key Responsibilities</h3>
-                <ul class="plain-list">
-                  @for (resp of report.analysis_result.jd_extraction.responsibilities; track resp) {
-                    <li>{{ resp }}</li>
-                  }
-                </ul>
-              </div>
-            </div>
+            @if (
+              report.analysis_result.jd_extraction.requirements.length > 0 ||
+              report.analysis_result.jd_extraction.responsibilities.length > 0 ||
+              report.analysis_result.analysis_limitations.length > 0
+            ) {
+              <mat-accordion class="flat-expansion" multi>
+                @if (report.analysis_result.jd_extraction.requirements.length > 0) {
+                  <mat-expansion-panel>
+                    <mat-expansion-panel-header>
+                      <mat-panel-title>
+                        Extracted Job Requirements ({{ report.analysis_result.jd_extraction.requirements.length }})
+                      </mat-panel-title>
+                    </mat-expansion-panel-header>
+                    <ul class="plain-list">
+                      @for (req of report.analysis_result.jd_extraction.requirements; track $index) {
+                        <li>{{ req }}</li>
+                      }
+                    </ul>
+                  </mat-expansion-panel>
+                }
 
-            @if (report.analysis_result.analysis_limitations.length > 0) {
-              <div>
-                <h3>Analysis Limitations</h3>
-                <ul class="plain-list">
-                  @for (limitation of report.analysis_result.analysis_limitations; track limitation) {
-                    <li>{{ limitation }}</li>
-                  }
-                </ul>
-              </div>
+                @if (report.analysis_result.jd_extraction.responsibilities.length > 0) {
+                  <mat-expansion-panel>
+                    <mat-expansion-panel-header>
+                      <mat-panel-title>
+                        Key Responsibilities ({{ report.analysis_result.jd_extraction.responsibilities.length }})
+                      </mat-panel-title>
+                    </mat-expansion-panel-header>
+                    <ul class="plain-list">
+                      @for (resp of report.analysis_result.jd_extraction.responsibilities; track $index) {
+                        <li>{{ resp }}</li>
+                      }
+                    </ul>
+                  </mat-expansion-panel>
+                }
+
+                @if (report.analysis_result.analysis_limitations.length > 0) {
+                  <mat-expansion-panel [expanded]="true">
+                    <mat-expansion-panel-header>
+                      <mat-panel-title>
+                        Analysis Limitations ({{ report.analysis_result.analysis_limitations.length }})
+                      </mat-panel-title>
+                    </mat-expansion-panel-header>
+                    <ul class="plain-list">
+                      @for (limitation of report.analysis_result.analysis_limitations; track $index) {
+                        <li>{{ limitation }}</li>
+                      }
+                    </ul>
+                  </mat-expansion-panel>
+                }
+              </mat-accordion>
             }
           </mat-card-content>
         </mat-card>
@@ -293,23 +388,38 @@
 
       <mat-card appearance="outlined" class="history-card">
         <mat-card-header>
-          <mat-card-title>Analysis History</mat-card-title>
+          <h2 mat-card-title>Analysis History</h2>
         </mat-card-header>
         <mat-card-content>
           @if (analysisHistory().length === 0) {
-            <p class="empty-state">No saved analyses yet. Run a resume match above.</p>
+            <p class="empty-state">No saved analyses yet. Run a resume match to see results here.</p>
           } @else {
             <ul class="history-list" data-testid="analysis-history-list">
               @for (item of analysisHistory(); track item.id) {
-                <li class="history-row">
-                  <div>
-                    <div class="history-title">Report #{{ item.id }} — {{ item.analysis_type }}</div>
+                <li
+                  class="history-row"
+                  [class.history-row-active]="activeReport()?.id === item.id"
+                >
+                  <div class="wrap-text">
+                    <div class="history-title">
+                      @if (getJobLabel(item.job_application_id); as label) {
+                        {{ label }} · Report #{{ item.id }}
+                      } @else {
+                        Report #{{ item.id }} — {{ formatEnumLabel(item.analysis_type) }}
+                      }
+                    </div>
                     <div class="history-date tabular-nums">
-                      {{ normalizeUtcTimestamp(item.created_at) | date: 'medium' }}
+                      {{ formatEnumLabel(item.analysis_type) }} · {{ normalizeUtcTimestamp(item.created_at) | date: 'medium' }}
                     </div>
                   </div>
-                  <button mat-button type="button" (click)="openHistoryResult(item.id)">
-                    View Report
+                  <button
+                    mat-button
+                    type="button"
+                    [attr.aria-current]="activeReport()?.id === item.id ? 'true' : null"
+                    [attr.aria-label]="'View report number ' + item.id"
+                    (click)="openHistoryResult(item.id)"
+                  >
+                    {{ activeReport()?.id === item.id ? 'Viewing' : 'View Report' }}
                   </button>
                 </li>
               }
@@ -321,18 +431,23 @@
   </mat-tab>
 
   <mat-tab label="Interview Prep">
-    <div class="tab-content">
-      <app-interview-prep-panel
-        [resumes]="resumes()"
-        [jobs]="jobs()"
-        [analysisHistory]="analysisHistory()"
-      />
-    </div>
+    <ng-template matTabContent>
+      <div class="tab-content">
+        <app-interview-prep-panel
+          [resumes]="resumes()"
+          [jobs]="jobs()"
+          [jobsTotal]="jobsTotal()"
+          [analysisHistory]="analysisHistory()"
+        />
+      </div>
+    </ng-template>
   </mat-tab>
 
   <mat-tab label="Document Q&A">
-    <div class="tab-content">
-      <app-document-qa-panel />
-    </div>
+    <ng-template matTabContent>
+      <div class="tab-content">
+        <app-document-qa-panel />
+      </div>
+    </ng-template>
   </mat-tab>
 </mat-tab-group>

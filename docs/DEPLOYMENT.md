@@ -1,4 +1,4 @@
-# Deploying CareerOS AI
+# Deploying Shortlist
 
 This guide covers **two deployment options**:
 
@@ -39,7 +39,7 @@ It prompts silently for a password and prints two lines: `AUTH_PASSWORD_HASH=...
 
 ### 4. Deploy the Frontend on Vercel (uses [`frontend/vercel.json`](../frontend/vercel.json))
 1. Sign in at https://vercel.com with your GitHub account.
-2. Click **Add New -> Project** -> import **`CareerOS`**.
+2. Click **Add New -> Project** -> import **`Shortlist`**.
 3. Set **Root Directory** to **`frontend`**.
 4. Under **Environment Variables**, add:
    - **`API_BASE_URL`** = `https://<your-render-app>.onrender.com/api/v1`
@@ -48,7 +48,7 @@ It prompts silently for a password and prints two lines: `AUTH_PASSWORD_HASH=...
 
 ## Option B: Oracle Cloud Always Free VPS
 
-Step-by-step guide to deploy **CareerOS AI** (`frontend/` + `backend/`) on a single **Oracle Cloud Always Free Ampere A1** Ubuntu VM using:
+Step-by-step guide to deploy **Shortlist** (`frontend/` + `backend/`) on a single **Oracle Cloud Always Free Ampere A1** Ubuntu VM using:
 
 - **DuckDNS** — free subdomain pointing to your VM's public IP
 - **Caddy** — automatic free HTTPS (Let's Encrypt) + Basic Auth login gate + reverse proxy
@@ -140,7 +140,7 @@ sudo apt update && sudo apt install -y caddy
 ```bash
 sudo mkdir -p /opt/careeros
 sudo chown "$USER":"$USER" /opt/careeros
-git clone https://github.com/<your-user>/CareerOS.git /opt/careeros
+git clone https://github.com/<your-user>/Shortlist.git /opt/careeros
 cd /opt/careeros/backend
 
 python3.9 -m venv .venv
@@ -202,7 +202,7 @@ Create `/etc/systemd/system/careeros-api.service`:
 
 ```ini
 [Unit]
-Description=CareerOS AI FastAPI Backend
+Description=Shortlist FastAPI Backend
 After=network.target
 
 [Service]

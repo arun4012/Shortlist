@@ -1,3 +1,13 @@
+<div class="back-row">
+  <a
+    mat-button
+    [routerLink]="isEditMode() && jobId() ? ['/jobs', jobId()] : ['/dashboard']"
+  >
+    <span aria-hidden="true">&larr;</span>
+    {{ isEditMode() ? 'Back to Application' : 'Back to Dashboard' }}
+  </a>
+</div>
+
 <section class="page-header">
   <div>
     <h1>{{ isEditMode() ? 'Edit Application' : 'Add Job Application' }}</h1>
@@ -5,166 +15,203 @@
       {{
         isEditMode()
           ? 'Update application details, dates, recruiter info, or notes.'
-          : 'Save a new job opportunity to track on your dashboard.'
+          : 'Save a new opportunity to track interviews and follow-ups.'
       }}
     </p>
   </div>
-  <a
-    mat-stroked-button
-    [routerLink]="isEditMode() && jobId() ? ['/jobs', jobId()] : ['/dashboard']"
-  >
-    Cancel
-  </a>
 </section>
 
-@if (loading()) {
-  <mat-progress-bar mode="indeterminate" class="loading-bar" aria-label="Loading application" />
+@if (loading() || saving()) {
+  <mat-progress-bar
+    mode="indeterminate"
+    class="loading-bar"
+    [attr.aria-label]="saving() ? 'Saving application' : 'Loading application'"
+  />
 }
 
 @if (errorMessage(); as error) {
-  <mat-card appearance="outlined" class="error-card" role="alert">
-    <mat-card-content>{{ error }}</mat-card-content>
-  </mat-card>
+  <app-feedback-banner
+    variant="error"
+    [message]="error"
+    [showRetry]="loadFailed() && jobId() !== null"
+    (retry)="jobId() !== null ? loadJob(jobId()!) : null"
+  />
 }
 
-<form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
-  <mat-card appearance="outlined" class="form-card">
-    <mat-card-header>
-      <mat-card-title>Role Details</mat-card-title>
-    </mat-card-header>
-    <mat-card-content class="form-grid-3">
-      <mat-form-field appearance="outline">
-        <mat-label>Company</mat-label>
-        <input matInput formControlName="company" data-testid="field-company" />
-        @if (form.controls.company.hasError('required')) {
-          <mat-error>Company name is required.</mat-error>
-        }
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>Job title</mat-label>
-        <input matInput formControlName="job_title" data-testid="field-job-title" />
-        @if (form.controls.job_title.hasError('required')) {
-          <mat-error>Job title is required.</mat-error>
-        }
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>Status</mat-label>
-        <mat-select formControlName="status" data-testid="field-status">
-          @for (status of statuses; track status) {
-            <mat-option [value]="status">{{ status }}</mat-option>
+@if (!loadFailed()) {
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+    <mat-card appearance="outlined" class="form-card">
+      <mat-card-header>
+        <h2 mat-card-title>Role Details</h2>
+      </mat-card-header>
+      <mat-card-content class="form-grid-3">
+        <mat-form-field appearance="outline">
+          <mat-label>Company</mat-label>
+          <input matInput formControlName="company" data-testid="field-company" />
+          @if (form.controls.company.hasError('required')) {
+            <mat-error>Company name is required.</mat-error>
+          } @else if (form.controls.company.hasError('maxlength')) {
+            <mat-error>Keep company name under 200 characters.</mat-error>
           }
-        </mat-select>
-      </mat-form-field>
+        </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Location</mat-label>
-        <input matInput formControlName="location" />
-      </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Job title</mat-label>
+          <input matInput formControlName="job_title" data-testid="field-job-title" />
+          @if (form.controls.job_title.hasError('required')) {
+            <mat-error>Job title is required.</mat-error>
+          } @else if (form.controls.job_title.hasError('maxlength')) {
+            <mat-error>Keep job title under 200 characters.</mat-error>
+          }
+        </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Employment type</mat-label>
-        <input matInput formControlName="employment_type" placeholder="Full-time, Contract, etc." />
-      </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Status</mat-label>
+          <mat-select formControlName="status" data-testid="field-status">
+            @for (status of statuses; track status) {
+              <mat-option [value]="status">{{ status }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Experience required</mat-label>
-        <input matInput formControlName="experience_required" placeholder="e.g. 2-4 years" />
-      </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Location</mat-label>
+          <input matInput formControlName="location" placeholder="Remote, Hybrid, or city" />
+          @if (form.controls.location.hasError('maxlength')) {
+            <mat-error>Keep location under 200 characters.</mat-error>
+          }
+        </mat-form-field>
 
-      <mat-form-field appearance="outline" class="span-full">
-        <mat-label>Job URL</mat-label>
-        <input matInput type="url" formControlName="job_url" placeholder="https://..." data-testid="field-job-url" />
-        @if (form.controls.job_url.hasError('invalidUrl')) {
-          <mat-error>Enter a valid http:// or https:// URL.</mat-error>
-        }
-      </mat-form-field>
-    </mat-card-content>
-  </mat-card>
+        <mat-form-field appearance="outline">
+          <mat-label>Employment type</mat-label>
+          <input matInput formControlName="employment_type" placeholder="Full-time, Contract, etc." />
+          @if (form.controls.employment_type.hasError('maxlength')) {
+            <mat-error>Keep employment type under 100 characters.</mat-error>
+          }
+        </mat-form-field>
 
-  <mat-card appearance="outlined" class="form-card">
-    <mat-card-header>
-      <mat-card-title>Timeline & Compensation</mat-card-title>
-    </mat-card-header>
-    <mat-card-content class="form-grid-3">
-      <mat-form-field appearance="outline">
-        <mat-label>Applied date</mat-label>
-        <input matInput type="date" formControlName="applied_on" />
-      </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Experience required</mat-label>
+          <input matInput formControlName="experience_required" placeholder="e.g. 2-4 years" />
+          @if (form.controls.experience_required.hasError('maxlength')) {
+            <mat-error>Keep experience under 100 characters.</mat-error>
+          }
+        </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Interview date & time</mat-label>
-        <input matInput type="datetime-local" formControlName="interview_date" />
-      </mat-form-field>
+        <mat-form-field appearance="outline" class="span-full">
+          <mat-label>Job URL</mat-label>
+          <input matInput type="url" formControlName="job_url" placeholder="https://..." data-testid="field-job-url" />
+          @if (form.controls.job_url.hasError('invalidUrl')) {
+            <mat-error>Enter a valid http:// or https:// URL.</mat-error>
+          } @else if (form.controls.job_url.hasError('maxlength')) {
+            <mat-error>Keep URL under 500 characters.</mat-error>
+          }
+        </mat-form-field>
+      </mat-card-content>
+    </mat-card>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Follow-up date</mat-label>
-        <input matInput type="date" formControlName="follow_up_date" />
-      </mat-form-field>
+    <mat-card appearance="outlined" class="form-card">
+      <mat-card-header>
+        <h2 mat-card-title>Timeline & Compensation</h2>
+      </mat-card-header>
+      <mat-card-content class="form-grid-3">
+        <mat-form-field appearance="outline">
+          <mat-label>Applied date</mat-label>
+          <input matInput type="date" formControlName="applied_on" />
+        </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Current CTC</mat-label>
-        <input matInput formControlName="current_ctc" placeholder="Optional" />
-      </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Interview date & time</mat-label>
+          <input matInput type="datetime-local" formControlName="interview_date" />
+        </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Expected CTC</mat-label>
-        <input matInput formControlName="expected_ctc" placeholder="Optional" />
-      </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Follow-up date</mat-label>
+          <input matInput type="date" formControlName="follow_up_date" />
+        </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Offered CTC</mat-label>
-        <input matInput formControlName="offered_ctc" placeholder="Optional" />
-      </mat-form-field>
-    </mat-card-content>
-  </mat-card>
+        <mat-form-field appearance="outline">
+          <mat-label>Current CTC</mat-label>
+          <input matInput formControlName="current_ctc" placeholder="e.g. 12 LPA or $95,000" />
+          @if (form.controls.current_ctc.hasError('maxlength')) {
+            <mat-error>Keep under 100 characters.</mat-error>
+          }
+        </mat-form-field>
 
-  <mat-card appearance="outlined" class="form-card">
-    <mat-card-header>
-      <mat-card-title>Recruiter & Content</mat-card-title>
-    </mat-card-header>
-    <mat-card-content class="form-grid-2">
-      <mat-form-field appearance="outline">
-        <mat-label>Recruiter name</mat-label>
-        <input matInput formControlName="recruiter_name" />
-      </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Expected CTC</mat-label>
+          <input matInput formControlName="expected_ctc" placeholder="e.g. 18 LPA or $120,000" />
+          @if (form.controls.expected_ctc.hasError('maxlength')) {
+            <mat-error>Keep under 100 characters.</mat-error>
+          }
+        </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Recruiter email</mat-label>
-        <input matInput type="email" formControlName="recruiter_email" data-testid="field-recruiter-email" />
-        @if (form.controls.recruiter_email.hasError('invalidEmail')) {
-          <mat-error>Enter a valid email address.</mat-error>
-        }
-      </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Offered CTC</mat-label>
+          <input matInput formControlName="offered_ctc" placeholder="e.g. 16 LPA or $115,000" />
+          @if (form.controls.offered_ctc.hasError('maxlength')) {
+            <mat-error>Keep under 100 characters.</mat-error>
+          }
+        </mat-form-field>
+      </mat-card-content>
+    </mat-card>
 
-      <mat-form-field appearance="outline" class="span-full">
-        <mat-label>Job description</mat-label>
-        <textarea matInput rows="6" formControlName="job_description"></textarea>
-      </mat-form-field>
+    <mat-card appearance="outlined" class="form-card">
+      <mat-card-header>
+        <h2 mat-card-title>Recruiter & Content</h2>
+      </mat-card-header>
+      <mat-card-content class="form-grid-2">
+        <mat-form-field appearance="outline">
+          <mat-label>Recruiter name</mat-label>
+          <input matInput formControlName="recruiter_name" />
+          @if (form.controls.recruiter_name.hasError('maxlength')) {
+            <mat-error>Keep name under 200 characters.</mat-error>
+          }
+        </mat-form-field>
 
-      <mat-form-field appearance="outline" class="span-full">
-        <mat-label>Notes</mat-label>
-        <textarea matInput rows="4" formControlName="notes"></textarea>
-      </mat-form-field>
-    </mat-card-content>
-  </mat-card>
+        <mat-form-field appearance="outline">
+          <mat-label>Recruiter email</mat-label>
+          <input matInput type="email" formControlName="recruiter_email" data-testid="field-recruiter-email" />
+          @if (form.controls.recruiter_email.hasError('invalidEmail')) {
+            <mat-error>Enter a valid email address.</mat-error>
+          } @else if (form.controls.recruiter_email.hasError('maxlength')) {
+            <mat-error>Keep email under 254 characters.</mat-error>
+          }
+        </mat-form-field>
 
-  <div class="form-actions">
-    <a
-      mat-stroked-button
-      [routerLink]="isEditMode() && jobId() ? ['/jobs', jobId()] : ['/dashboard']"
-    >
-      Cancel
-    </a>
-    <button
-      mat-flat-button
-      color="primary"
-      type="submit"
-      [disabled]="saving() || loading()"
-      data-testid="submit-job-btn"
-    >
-      {{ saving() ? 'Saving...' : isEditMode() ? 'Save Changes' : 'Create Application' }}
-    </button>
-  </div>
-</form>
+        <mat-form-field appearance="outline" class="span-full">
+          <mat-label>Job description</mat-label>
+          <textarea matInput rows="6" formControlName="job_description"></textarea>
+          <mat-hint align="end">Max 50,000 characters</mat-hint>
+          @if (form.controls.job_description.hasError('maxlength')) {
+            <mat-error>Job description exceeds 50,000 characters.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="span-full">
+          <mat-label>Notes</mat-label>
+          <textarea matInput rows="4" formControlName="notes"></textarea>
+          <mat-hint align="end">Max 20,000 characters</mat-hint>
+          @if (form.controls.notes.hasError('maxlength')) {
+            <mat-error>Notes exceed 20,000 characters.</mat-error>
+          }
+        </mat-form-field>
+      </mat-card-content>
+    </mat-card>
+
+    <div class="form-actions">
+      <button mat-stroked-button type="button" [disabled]="saving()" (click)="cancel()">
+        Cancel
+      </button>
+      <button
+        mat-flat-button
+        color="primary"
+        type="submit"
+        [disabled]="saving() || loading()"
+        data-testid="submit-job-btn"
+      >
+        {{ saving() ? 'Saving...' : isEditMode() ? 'Save Changes' : 'Create Application' }}
+      </button>
+    </div>
+  </form>
+}

@@ -1,11 +1,14 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
@@ -13,7 +16,13 @@ import {
   ApplicationStatus,
   JobApplicationCreate,
 } from '../../../core/models/job-application.model';
+import { extractApiErrorMessage } from '../../../core/services/api-error.util';
 import { CareerApiService } from '../../../core/services/career-api.service';
+import {
+  ConfirmDialog,
+  ConfirmDialogData,
+} from '../../../shared/confirm-dialog/confirm-dialog';
+import { FeedbackBanner } from '../../../shared/feedback-banner/feedback-banner';
 import {
   httpUrlValidator,
   nonBlankValidator,
@@ -22,6 +31,7 @@ import {
   toIsoUtcOrNull,
   toNullableString,
 } from '../../../shared/job-validators';
+import { safeScrollIntoView } from '../../../shared/status-badge.util';
 
 @Component({
   selector: 'app-job-form-page',
@@ -30,10 +40,13 @@ import {
     RouterLink,
     MatButtonModule,
     MatCardModule,
+    MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
     MatProgressBarModule,
     MatSelectModule,
+    MatSnackBarModule,
+    FeedbackBanner,
   ],
   templateUrl: './job-form-page.html',
   styleUrl: './job-form-page.scss',
@@ -43,12 +56,17 @@ export class JobFormPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly careerApi = inject(CareerApiService);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly statuses = APPLICATION_STATUSES;
   protected readonly isEditMode = signal(false);
   protected readonly jobId = signal<number | null>(null);
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
+  protected readonly loadFailed = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly form = this.fb.nonNullable.group({
@@ -76,6 +94,7 @@ export class JobFormPage implements OnInit {
     if (rawId !== null) {
       const parsedId = Number(rawId);
       if (!Number.isInteger(parsedId) || parsedId <= 0) {
+        this.loadFailed.set(true);
         this.errorMessage.set('Invalid job application ID.');
         return;
       }
@@ -87,6 +106,7 @@ export class JobFormPage implements OnInit {
 
   protected loadJob(id: number): void {
     this.loading.set(true);
+    this.loadFailed.set(false);
     this.errorMessage.set(null);
 
     this.careerApi.getJob(id).subscribe({
@@ -110,22 +130,55 @@ export class JobFormPage implements OnInit {
           job_description: job.job_description ?? '',
           notes: job.notes ?? '',
         });
+        this.form.markAsPristine();
         this.loading.set(false);
       },
       error: (err: unknown) => {
         const message =
-          err instanceof Error
+          err instanceof Error && err.name === 'ApiClientError'
             ? err.message
-            : 'Unable to load job application details.';
+            : extractApiErrorMessage(err);
+        this.loadFailed.set(true);
         this.errorMessage.set(message);
         this.loading.set(false);
       },
     });
   }
 
+  protected cancel(): void {
+    const target = this.isEditMode() && this.jobId() ? ['/jobs', this.jobId()] : ['/dashboard'];
+    if (!this.form.dirty || this.loadFailed()) {
+      void this.router.navigate(target);
+      return;
+    }
+
+    const dialogData: ConfirmDialogData = {
+      title: 'Discard unsaved changes?',
+      message: 'You have unsaved edits in this application form. Leave without saving?',
+      confirmLabel: 'Discard changes',
+      cancelLabel: 'Keep editing',
+      confirmVariant: 'danger',
+    };
+
+    this.dialog
+      .open(ConfirmDialog, {
+        width: '420px',
+        role: 'alertdialog',
+        data: dialogData,
+      })
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((discard) => {
+        if (discard) {
+          void this.router.navigate(target);
+        }
+      });
+  }
+
   protected onSubmit(): void {
     this.form.markAllAsTouched();
-    if (this.form.invalid || this.saving()) {
+    if (this.form.invalid || this.saving() || this.loadFailed()) {
+      this.focusFirstInvalidField();
       return;
     }
 
@@ -152,26 +205,55 @@ export class JobFormPage implements OnInit {
 
     this.saving.set(true);
     this.errorMessage.set(null);
+    this.form.disable({ emitEvent: false });
 
     const id = this.jobId();
-    const request$ =
-      this.isEditMode() && id !== null
-        ? this.careerApi.updateJob(id, payload)
-        : this.careerApi.createJob(payload);
+    const isEdit = this.isEditMode() && id !== null;
+    const request$ = isEdit
+      ? this.careerApi.updateJob(id, payload)
+      : this.careerApi.createJob(payload);
 
     request$.subscribe({
       next: (saved) => {
+        this.form.enable({ emitEvent: false });
+        this.form.markAsPristine();
         this.saving.set(false);
-        this.router.navigate(['/jobs', saved.id]);
+        this.snackBar.open(
+          isEdit ? 'Application updated.' : 'Application saved.',
+          'Dismiss',
+          { duration: 3000 },
+        );
+        void this.router.navigate(['/jobs', saved.id]);
       },
       error: (err: unknown) => {
+        this.form.enable({ emitEvent: false });
         const message =
-          err instanceof Error
+          err instanceof Error && err.name === 'ApiClientError'
             ? err.message
-            : 'Unable to save job application. Please try again.';
+            : extractApiErrorMessage(err);
         this.errorMessage.set(message);
         this.saving.set(false);
+        this.scrollErrorIntoView();
       },
+    });
+  }
+
+  private focusFirstInvalidField(): void {
+    setTimeout(() => {
+      const firstInvalid = this.elementRef.nativeElement.querySelector<HTMLElement>(
+        '.ng-invalid[formControlName], .mat-mdc-form-field-invalid input, .mat-mdc-form-field-invalid textarea',
+      );
+      if (firstInvalid) {
+        safeScrollIntoView(firstInvalid, 'center');
+        firstInvalid.focus();
+      }
+    });
+  }
+
+  private scrollErrorIntoView(): void {
+    setTimeout(() => {
+      const alertEl = this.elementRef.nativeElement.querySelector<HTMLElement>('[role="alert"]');
+      safeScrollIntoView(alertEl, 'center');
     });
   }
 }

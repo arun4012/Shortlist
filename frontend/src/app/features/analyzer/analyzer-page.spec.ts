@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -95,6 +96,7 @@ describe('AnalyzerPage', () => {
     TestBed.configureTestingModule({
       imports: [AnalyzerPage],
       providers: [
+        provideRouter([]),
         { provide: AnalyzerApiService, useValue: analyzerApiMock },
         { provide: CareerApiService, useValue: careerApiMock },
       ],
@@ -153,6 +155,8 @@ describe('AnalyzerPage', () => {
     expect(reportEl.textContent).toContain('Python API engineer.');
     expect(reportEl.textContent).toContain('Demonstrated');
     expect(reportEl.textContent).toContain('Not evidenced');
+    expect(reportEl.querySelector('.evidence-demonstrated')).not.toBeNull();
+    expect(reportEl.querySelector('.evidence-missing')).not.toBeNull();
     expect(reportEl.textContent).toContain('Kubernetes');
     expect(reportEl.textContent).toContain('Highlight API performance metrics.');
     expect(reportEl.textContent).toContain('JD omits team size.');

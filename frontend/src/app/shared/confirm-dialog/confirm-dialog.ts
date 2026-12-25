@@ -7,6 +7,7 @@ export interface ConfirmDialogData {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  confirmVariant?: 'danger' | 'primary';
 }
 
 @Component({
@@ -18,13 +19,19 @@ export interface ConfirmDialogData {
       <p class="confirm-message">{{ data.message }}</p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-button type="button" (click)="dialogRef.close(false)">
+      <button
+        mat-button
+        type="button"
+        cdkFocusInitial
+        (click)="dialogRef.close(false)"
+      >
         {{ data.cancelLabel ?? 'Cancel' }}
       </button>
       <button
         mat-flat-button
         type="button"
-        class="btn-danger"
+        [class.btn-danger]="(data.confirmVariant ?? 'danger') === 'danger'"
+        [color]="data.confirmVariant === 'primary' ? 'primary' : undefined"
         data-testid="confirm-dialog-accept"
         (click)="dialogRef.close(true)"
       >

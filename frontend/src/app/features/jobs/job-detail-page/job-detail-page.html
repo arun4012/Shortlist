@@ -1,20 +1,42 @@
 <div class="back-row">
-  <a mat-button routerLink="/dashboard">&larr; Back to Dashboard</a>
+  <a mat-button routerLink="/dashboard">
+    <span aria-hidden="true">&larr;</span> Back to Dashboard
+  </a>
 </div>
 
-@if (loading()) {
-  <mat-progress-bar mode="indeterminate" class="loading-bar" aria-label="Loading details" />
+@if (loading() || deleting()) {
+  <mat-progress-bar
+    mode="indeterminate"
+    class="loading-bar"
+    [attr.aria-label]="deleting() ? 'Deleting application' : 'Loading details'"
+  />
 }
 
 @if (errorMessage(); as error) {
-  <mat-card appearance="outlined" class="error-card" role="alert">
-    <mat-card-content>{{ error }}</mat-card-content>
+  @if (!job()) {
+    <h1 class="fallback-heading">Application Details</h1>
+  }
+  <app-feedback-banner
+    variant="error"
+    [message]="error"
+    [showRetry]="jobId() !== null && !job()"
+    (retry)="jobId() !== null ? loadJob(jobId()!) : null"
+  />
+}
+
+@if (loading() && !job()) {
+  <h1 class="sr-only">Application Details</h1>
+  <mat-card appearance="outlined" class="section-card" aria-hidden="true">
+    <mat-card-content>
+      <span class="skeleton-block skel-title"></span>
+      <span class="skeleton-block skel-sub"></span>
+    </mat-card-content>
   </mat-card>
 }
 
 @if (job(); as current) {
   <section class="detail-header">
-    <div>
+    <div class="title-block">
       <h1>{{ current.job_title }}</h1>
       <div class="subtitle-row">
         <span class="company-name">{{ current.company }}</span>
@@ -27,27 +49,37 @@
     <div class="header-actions">
       <a
         mat-stroked-button
+        [routerLink]="['/analyzer']"
+        [queryParams]="{ jobId: current.id }"
+        data-testid="analyze-job-link"
+      >
+        Analyze Match
+      </a>
+      <a
+        mat-flat-button
+        color="primary"
         [routerLink]="['/jobs', current.id, 'edit']"
+        [attr.aria-disabled]="deleting() ? 'true' : null"
         data-testid="edit-job-link"
       >
         Edit
       </a>
       <button
-        mat-flat-button
+        mat-stroked-button
         type="button"
-        class="btn-danger"
+        class="btn-danger-outlined"
         [disabled]="deleting()"
         (click)="confirmDelete(current)"
         data-testid="delete-detail-btn"
       >
-        Delete
+        {{ deleting() ? 'Deleting...' : 'Delete' }}
       </button>
     </div>
   </section>
 
   <mat-card appearance="outlined" class="section-card">
     <mat-card-header>
-      <mat-card-title>Application Details</mat-card-title>
+      <h2 mat-card-title>Application Details</h2>
     </mat-card-header>
     <mat-card-content class="meta-grid">
       <div class="meta-item">
@@ -71,7 +103,11 @@
             rel="noopener noreferrer"
             class="external-link"
           >
-            Open posting
+            <span>{{ getUrlHostname(current.job_url) || 'Open posting' }}</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M14 4h6v6M20 4l-9 9M10 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span class="sr-only"> (opens in a new tab)</span>
           </a>
         } @else {
           <span class="meta-value">—</span>
@@ -94,10 +130,20 @@
       <div class="meta-item">
         <span class="meta-label">Recruiter</span>
         <span class="meta-value">
-          @if (current.recruiter_name || current.recruiter_email) {
-            {{ current.recruiter_name || '' }}
-            @if (current.recruiter_email) {
-              ({{ current.recruiter_email }})
+          @if (current.recruiter_name && current.recruiter_email) {
+            {{ current.recruiter_name }} ·
+            @if (isSafeMailtoEmail(current.recruiter_email)) {
+              <a class="external-link" [href]="'mailto:' + current.recruiter_email">{{ current.recruiter_email }}</a>
+            } @else {
+              {{ current.recruiter_email }}
+            }
+          } @else if (current.recruiter_name) {
+            {{ current.recruiter_name }}
+          } @else if (current.recruiter_email) {
+            @if (isSafeMailtoEmail(current.recruiter_email)) {
+              <a class="external-link" [href]="'mailto:' + current.recruiter_email">{{ current.recruiter_email }}</a>
+            } @else {
+              {{ current.recruiter_email }}
             }
           } @else {
             —
@@ -121,7 +167,7 @@
 
   <mat-card appearance="outlined" class="section-card">
     <mat-card-header>
-      <mat-card-title>Job Description</mat-card-title>
+      <h2 mat-card-title>Job Description</h2>
     </mat-card-header>
     <mat-card-content>
       @if (current.job_description) {
@@ -134,7 +180,7 @@
 
   <mat-card appearance="outlined" class="section-card">
     <mat-card-header>
-      <mat-card-title>Notes</mat-card-title>
+      <h2 mat-card-title>Notes</h2>
     </mat-card-header>
     <mat-card-content>
       @if (current.notes) {
@@ -147,7 +193,7 @@
 
   <mat-card appearance="outlined" class="section-card">
     <mat-card-header>
-      <mat-card-title>Application History</mat-card-title>
+      <h2 mat-card-title>Application History</h2>
     </mat-card-header>
     <mat-card-content>
       @if (current.history_entries.length === 0) {

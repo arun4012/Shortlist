@@ -1,36 +1,45 @@
-@if (loading() || generating() || evaluatingQuestionId() !== null) {
-  <mat-progress-bar mode="indeterminate" class="loading-bar" aria-label="Working" />
+@if (loading() || generating() || evaluatingIds().size > 0) {
+  <mat-progress-bar
+    mode="indeterminate"
+    class="loading-bar"
+    [attr.aria-label]="
+      generating() ? 'Generating questions' : evaluatingIds().size > 0 ? 'Evaluating answer' : 'Loading sessions'
+    "
+  />
 }
 
 @if (errorMessage(); as error) {
-  <mat-card appearance="outlined" class="error-card" role="alert">
-    <mat-card-content>{{ error }}</mat-card-content>
-  </mat-card>
+  <app-feedback-banner
+    variant="error"
+    [message]="error"
+    [showRetry]="true"
+    (retry)="loadSessions()"
+  />
+}
+
+@if (statusMessage(); as msg) {
+  <app-feedback-banner
+    variant="success"
+    [message]="msg"
+    [dismissible]="true"
+    (dismiss)="statusMessage.set(null)"
+  />
 }
 
 <mat-card appearance="outlined" class="panel-card">
   <mat-card-header>
-    <mat-card-title>Generate Practice Questions</mat-card-title>
+    <h2 mat-card-title>Generate Practice Questions</h2>
   </mat-card-header>
   <mat-card-content>
-    <div class="mode-toggle" role="group" aria-label="Interview job source">
-      <button
-        mat-stroked-button
-        type="button"
-        [class.mode-active]="jdSourceMode() === 'saved'"
-        (click)="jdSourceMode.set('saved')"
-      >
-        Saved application
-      </button>
-      <button
-        mat-stroked-button
-        type="button"
-        [class.mode-active]="jdSourceMode() === 'paste'"
-        (click)="jdSourceMode.set('paste')"
-      >
-        Paste JD
-      </button>
-    </div>
+    <mat-button-toggle-group
+      class="mode-toggle-group"
+      [value]="jdSourceMode()"
+      (change)="jdSourceMode.set($event.value)"
+      aria-label="Interview job source"
+    >
+      <mat-button-toggle value="saved">Saved application</mat-button-toggle>
+      <mat-button-toggle value="paste">Paste JD</mat-button-toggle>
+    </mat-button-toggle-group>
 
     <div class="form-grid">
       @if (jdSourceMode() === 'saved') {
@@ -41,6 +50,11 @@
               <mat-option [value]="job.id">{{ job.job_title }} — {{ job.company }}</mat-option>
             }
           </mat-select>
+          @if (jobs().length === 0) {
+            <mat-hint>No saved applications yet. Switch to Paste JD.</mat-hint>
+          } @else if (jobsTotal() > jobs().length) {
+            <mat-hint>Showing first 100 saved applications — use Paste JD for older roles.</mat-hint>
+          }
         </mat-form-field>
       } @else {
         <mat-form-field appearance="outline" class="span-2">
@@ -58,7 +72,7 @@
       <mat-form-field appearance="outline">
         <mat-label>Resume (optional)</mat-label>
         <mat-select [value]="selectedResumeId()" (selectionChange)="selectedResumeId.set($event.value)">
-          <mat-option [value]="null">None</mat-option>
+          <mat-option [value]="null">None (JD only)</mat-option>
           @for (resume of resumes(); track resume.id) {
             <mat-option [value]="resume.id">{{ resume.file_name }} (v{{ resume.version }})</mat-option>
           }
@@ -70,7 +84,13 @@
         <mat-select [value]="selectedAnalysisId()" (selectionChange)="selectedAnalysisId.set($event.value)">
           <mat-option [value]="null">None</mat-option>
           @for (item of analysisHistory(); track item.id) {
-            <mat-option [value]="item.id">Report #{{ item.id }} ({{ item.analysis_type }})</mat-option>
+            <mat-option [value]="item.id">
+              @if (getJobLabel(item.job_application_id); as label) {
+                {{ label }} · Report #{{ item.id }}
+              } @else {
+                Report #{{ item.id }} ({{ formatEnumLabel(item.analysis_type) }})
+              }
+            </mat-option>
           }
         </mat-select>
       </mat-form-field>
@@ -85,21 +105,28 @@
           [ngModel]="questionCount()"
           (ngModelChange)="questionCount.set($event)"
         />
+        <mat-hint>Enter 1–12 questions</mat-hint>
       </mat-form-field>
     </div>
 
-    <div class="categories-row">
-      @for (cat of allCategories; track cat.value) {
-        <mat-checkbox
-          [checked]="selectedCategories().has(cat.value)"
-          (change)="toggleCategory(cat.value, $event.checked)"
-        >
-          {{ cat.label }}
-        </mat-checkbox>
-      }
-    </div>
+    <fieldset class="categories-fieldset">
+      <legend class="categories-legend">Question categories</legend>
+      <div class="categories-row">
+        @for (cat of allCategories; track cat.value) {
+          <mat-checkbox
+            [checked]="selectedCategories().has(cat.value)"
+            (change)="toggleCategory(cat.value, $event.checked)"
+          >
+            {{ cat.label }}
+          </mat-checkbox>
+        }
+      </div>
+    </fieldset>
 
     <div class="action-bar">
+      @if (generateHint(); as hint) {
+        <p class="inline-helper">{{ hint }}</p>
+      }
       <button
         mat-flat-button
         color="primary"
@@ -116,19 +143,36 @@
 
 @if (activeSession(); as session) {
   <div class="questions-section" data-testid="active-interview-session">
-    <h2>Session #{{ session.id }} ({{ session.questions.length }} questions)</h2>
+    <div class="session-heading-row">
+      <h2 class="section-heading">
+        @if (getJobLabel(session.job_application_id); as label) {
+          {{ label }} · Session #{{ session.id }}
+        } @else {
+          Session #{{ session.id }}
+        }
+        ({{ session.questions.length }} questions)
+      </h2>
+      <span class="scale-hint">Score guide: 1 = needs work · 3 = solid · 5 = strong</span>
+    </div>
 
-    @for (question of session.questions; track question.id) {
-      <mat-card appearance="outlined" class="question-card">
-        <mat-card-header>
-          <mat-card-title class="question-title">{{ question.question }}</mat-card-title>
-          <mat-card-subtitle class="badge-row">
-            <span class="status-badge status-applied">{{ formatCategory(question.category) }}</span>
-            <span class="status-badge status-saved">{{ question.difficulty }}</span>
-          </mat-card-subtitle>
-        </mat-card-header>
-        <mat-card-content>
-          <mat-form-field appearance="outline" class="full-width">
+    <mat-accordion class="flat-expansion" multi>
+      @for (question of session.questions; track question.id; let idx = $index) {
+        <mat-expansion-panel [expanded]="idx === 0 || question.answers.length > 0">
+          <mat-expansion-panel-header>
+            <mat-panel-title class="question-header-title">
+              <span class="wrap-text">{{ idx + 1 }}. {{ question.question }}</span>
+            </mat-panel-title>
+            <mat-panel-description class="badge-row">
+              <span class="status-badge status-applied">{{ formatCategory(question.category) }}</span>
+              <span class="status-badge status-saved">{{ formatEnumLabel(question.difficulty) }}</span>
+            </mat-panel-description>
+          </mat-expansion-panel-header>
+
+          @if (questionErrors()[question.id]; as qError) {
+            <app-feedback-banner variant="error" [message]="qError" />
+          }
+
+          <mat-form-field appearance="outline" class="full-width answer-field">
             <mat-label>Your answer</mat-label>
             <textarea
               matInput
@@ -140,14 +184,17 @@
           </mat-form-field>
 
           <div class="action-bar">
+            @if (!getDraftAnswer(question.id).trim() && !isEvaluating(question.id)) {
+              <p class="inline-helper">Write an answer above to request feedback.</p>
+            }
             <button
               mat-stroked-button
               type="button"
-              [disabled]="evaluatingQuestionId() === question.id"
+              [disabled]="isEvaluating(question.id) || !getDraftAnswer(question.id).trim()"
               (click)="submitAnswer(question.id)"
               [attr.data-testid]="'evaluate-btn-' + question.id"
             >
-              {{ evaluatingQuestionId() === question.id ? 'Evaluating...' : 'Evaluate Answer' }}
+              {{ isEvaluating(question.id) ? 'Evaluating...' : 'Evaluate Answer' }}
             </button>
           </div>
 
@@ -156,7 +203,10 @@
               <div class="evaluation-header">
                 <strong>Evaluation Feedback</strong>
                 @if (ans.evaluation_score !== null) {
-                  <span class="status-badge status-interview tabular-nums">
+                  <span
+                    class="status-badge tabular-nums"
+                    [class]="getScoreBadgeClass(ans.evaluation_score)"
+                  >
                     Score: {{ ans.evaluation_score }} / 5
                   </span>
                 }
@@ -170,44 +220,64 @@
                     <div class="criterion-label">{{ row.label }}</div>
                     <p class="criterion-text">{{ row.data.assessment }}</p>
                     @if (row.data.strengths.length > 0) {
-                      <div class="tiny-list"><strong>Strengths:</strong> {{ row.data.strengths.join('; ') }}</div>
+                      <div class="criterion-sub">
+                        <span class="sub-label">Strengths:</span>
+                        <ul class="tiny-bullet-list">
+                          @for (s of row.data.strengths; track $index) {
+                            <li>{{ s }}</li>
+                          }
+                        </ul>
+                      </div>
                     }
                     @if (row.data.weaknesses.length > 0) {
-                      <div class="tiny-list"><strong>Weaknesses:</strong> {{ row.data.weaknesses.join('; ') }}</div>
+                      <div class="criterion-sub">
+                        <span class="sub-label">Gaps:</span>
+                        <ul class="tiny-bullet-list">
+                          @for (w of row.data.weaknesses; track $index) {
+                            <li>{{ w }}</li>
+                          }
+                        </ul>
+                      </div>
                     }
                   </div>
                 }
               </div>
 
-              <div class="overall-grid">
-                <div>
-                  <strong>Overall Strengths</strong>
-                  <ul class="plain-list">
-                    @for (item of ans.feedback.strengths; track item) {
-                      <li>{{ item }}</li>
-                    }
-                  </ul>
+              @if (ans.feedback.strengths.length > 0 || ans.feedback.improvement_suggestions.length > 0) {
+                <div class="overall-grid">
+                  @if (ans.feedback.strengths.length > 0) {
+                    <div>
+                      <strong>Overall Strengths</strong>
+                      <ul class="plain-list">
+                        @for (item of ans.feedback.strengths; track $index) {
+                          <li>{{ item }}</li>
+                        }
+                      </ul>
+                    </div>
+                  }
+                  @if (ans.feedback.improvement_suggestions.length > 0) {
+                    <div>
+                      <strong>Improvement Suggestions</strong>
+                      <ul class="plain-list">
+                        @for (item of ans.feedback.improvement_suggestions; track $index) {
+                          <li>{{ item }}</li>
+                        }
+                      </ul>
+                    </div>
+                  }
                 </div>
-                <div>
-                  <strong>Improvement Suggestions</strong>
-                  <ul class="plain-list">
-                    @for (item of ans.feedback.improvement_suggestions; track item) {
-                      <li>{{ item }}</li>
-                    }
-                  </ul>
-                </div>
-              </div>
+              }
             </div>
           }
-        </mat-card-content>
-      </mat-card>
-    }
+        </mat-expansion-panel>
+      }
+    </mat-accordion>
   </div>
 }
 
 <mat-card appearance="outlined" class="panel-card">
   <mat-card-header>
-    <mat-card-title>Saved Practice Sessions</mat-card-title>
+    <h2 mat-card-title>Saved Practice Sessions</h2>
   </mat-card-header>
   <mat-card-content>
     @if (sessions().length === 0) {
@@ -215,16 +285,32 @@
     } @else {
       <ul class="session-list" data-testid="interview-sessions-list">
         @for (session of sessions(); track session.id) {
-          <li class="session-row">
-            <div>
+          <li
+            class="session-row"
+            [class.session-row-active]="activeSession()?.id === session.id"
+          >
+            <div class="wrap-text">
               <div class="session-title">
-                Session #{{ session.id }} — {{ session.session_type }} ({{ session.question_count }} questions)
+                @if (getJobLabel(session.job_application_id); as label) {
+                  {{ label }} · Session #{{ session.id }}
+                } @else {
+                  Session #{{ session.id }} — {{ formatEnumLabel(session.session_type) }}
+                }
+                ({{ session.question_count }} questions)
               </div>
               <div class="session-date tabular-nums">
-                {{ normalizeUtcTimestamp(session.created_at) | date: 'medium' }}
+                {{ formatEnumLabel(session.session_type) }} · {{ normalizeUtcTimestamp(session.created_at) | date: 'medium' }}
               </div>
             </div>
-            <button mat-button type="button" (click)="openSession(session.id)">Open</button>
+            <button
+              mat-button
+              type="button"
+              [attr.aria-current]="activeSession()?.id === session.id ? 'true' : null"
+              [attr.aria-label]="'Open session number ' + session.id"
+              (click)="openSession(session.id)"
+            >
+              {{ activeSession()?.id === session.id ? 'Viewing' : 'Open' }}
+            </button>
           </li>
         }
       </ul>

@@ -5,17 +5,39 @@ interface FastApiValidationIssue {
   msg?: string;
 }
 
+function looksLikeHtmlOrMarkup(text: string): boolean {
+  const trimmed = text.trimStart().toLowerCase();
+  return (
+    trimmed.startsWith('<!doctype') ||
+    trimmed.startsWith('<html') ||
+    trimmed.startsWith('<head') ||
+    trimmed.startsWith('<body') ||
+    /<html[\s>]/i.test(trimmed)
+  );
+}
+
 export function extractApiErrorMessage(error: unknown): string {
   if (!(error instanceof HttpErrorResponse)) {
     return 'An unexpected error occurred. Please try again.';
   }
 
   if (error.status === 0) {
-    return 'Unable to reach the backend server. Ensure the API is running.';
+    return 'Unable to reach the server. Wait a moment and retry, or confirm the API is running.';
   }
 
   const payload = error.error;
+
+  if (payload && typeof payload === 'object' && 'error' in payload) {
+    const inner = (payload as { error: unknown }).error;
+    if (inner instanceof SyntaxError) {
+      return 'Received an unexpected non-JSON response from the server. Check the API URL configuration and retry.';
+    }
+  }
+
   if (typeof payload === 'string' && payload.trim()) {
+    if (looksLikeHtmlOrMarkup(payload)) {
+      return 'Received an unexpected response from the server. Check the API URL configuration and retry.';
+    }
     return payload.trim();
   }
 
@@ -38,6 +60,10 @@ export function extractApiErrorMessage(error: unknown): string {
         return messages.join('; ');
       }
     }
+  }
+
+  if (error.message && /http failure during parsing/i.test(error.message)) {
+    return 'Received an unexpected non-JSON response from the server. Check the API URL configuration and retry.';
   }
 
   return error.message || `Request failed with status ${error.status}.`;

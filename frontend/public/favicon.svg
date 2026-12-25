@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none">
+  <style>
+    .bg { fill: #1554c0; }
+    .mark { fill: #ffffff; }
+    .tick { stroke: #1554c0; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #2563eb; }
+      .tick { stroke: #2563eb; }
+    }
+  </style>
+  <rect class="bg" width="32" height="32" rx="8" />
+  <path
+    class="mark"
+    d="M10 6.5h12a2 2 0 0 1 2 2v16.4a.6.6 0 0 1-.94.5L16 20.6l-7.06 4.8a.6.6 0 0 1-.94-.5V8.5a2 2 0 0 1 2-2Z"
+  />
+  <path
+    class="tick"
+    d="M12.3 13.7l2.5 2.5 4.9-5"
+    stroke-width="2.4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

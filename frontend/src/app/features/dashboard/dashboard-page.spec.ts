@@ -51,11 +51,16 @@ describe('DashboardPage', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('[data-testid="total-applications"]')?.textContent?.trim()).toBe('0');
-    expect(el.querySelectorAll('.status-card').length).toBe(8);
+    expect(el.querySelector('.onboarding-card')).not.toBeNull();
     expect(el.textContent).toContain('No upcoming interviews scheduled.');
     expect(el.textContent).toContain('No pending follow-ups.');
     expect(el.textContent).toContain('No job applications saved yet.');
-    expect(el.querySelector('[data-testid="ai-activity-empty"]')?.textContent).toContain('Module 2');
+    expect(el.querySelector('[data-testid="ai-activity-empty"]')?.textContent).toContain(
+      'resume match',
+    );
+    expect(el.querySelector('[data-testid="ai-activity-empty"]')?.textContent).not.toContain(
+      'Module 2',
+    );
   });
 
   it('renders populated stats, interviews, overdue follow-ups, and recent applications', () => {
@@ -113,8 +118,10 @@ describe('DashboardPage', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('[data-testid="total-applications"]')?.textContent?.trim()).toBe('3');
+    expect(el.querySelectorAll('.status-chip').length).toBe(8);
     expect(el.querySelector('[data-testid="upcoming-interviews-count"]')?.textContent?.trim()).toBe('1');
     expect(el.querySelector('[data-testid="pending-follow-ups-count"]')?.textContent?.trim()).toBe('1');
+    expect(el.textContent).toContain('1 overdue');
 
     const interviewText = el.querySelector('[data-testid="upcoming-interviews-list"]')?.textContent ?? '';
     expect(interviewText).toContain('Backend Engineer');

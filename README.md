@@ -1,7 +1,7 @@
-# CareerOS AI
+# Shortlist
 
 Personal career management platform built as a modular full-stack application (`backend/` + `frontend/`).  
-*(“CareerOS AI” is a temporary internal display name, kept in a single config setting in each app: `backend/app/core/config.py` and `frontend/src/app/core/config/app-settings.ts`.)*
+*(The display name is kept in a single config setting in each app: `backend/app/core/config.py` and `frontend/src/app/core/config/app-settings.ts`.)*
 
 ## Current Status
 

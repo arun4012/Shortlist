@@ -1,14 +1,28 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { forkJoin } from 'rxjs';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { catchError, forkJoin, of } from 'rxjs';
 
 import {
   AgentWorkflowRunRead,
@@ -20,8 +34,18 @@ import { ResumeRead } from '../../../core/models/analyzer.model';
 import { JobApplication } from '../../../core/models/job-application.model';
 import { AgentApiService } from '../../../core/services/agent-api.service';
 import { AnalyzerApiService } from '../../../core/services/analyzer-api.service';
+import { extractApiErrorMessage } from '../../../core/services/api-error.util';
 import { CareerApiService } from '../../../core/services/career-api.service';
+import { ConfirmDialog, ConfirmDialogData } from '../../../shared/confirm-dialog/confirm-dialog';
+import { FeedbackBanner } from '../../../shared/feedback-banner/feedback-banner';
 import { normalizeUtcTimestamp } from '../../../shared/job-validators';
+import {
+  formatEnumLabel,
+  getEvidenceBadgeClass,
+  safeScrollIntoView,
+} from '../../../shared/status-badge.util';
+
+const TOTAL_WORKFLOW_STEPS = 12;
 
 const STEP_LABELS: Record<string, string> = {
   received_request: 'Request received',
@@ -46,12 +70,17 @@ const STEP_LABELS: Record<string, string> = {
     DecimalPipe,
     FormsModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatCardModule,
     MatCheckboxModule,
+    MatDialogModule,
+    MatExpansionModule,
     MatFormFieldModule,
     MatInputModule,
     MatProgressBarModule,
     MatSelectModule,
+    MatSnackBarModule,
+    FeedbackBanner,
   ],
   templateUrl: './agent-workflow-panel.html',
   styleUrl: './agent-workflow-panel.scss',
@@ -60,8 +89,17 @@ export class AgentWorkflowPanel implements OnInit {
   private readonly agentApi = inject(AgentApiService);
   private readonly careerApi = inject(CareerApiService);
   private readonly analyzerApi = inject(AnalyzerApiService);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly initialJobId = input<number | null>(null);
 
   protected readonly normalizeUtcTimestamp = normalizeUtcTimestamp;
+  protected readonly formatEnumLabel = formatEnumLabel;
+  protected readonly getEvidenceBadgeClass = getEvidenceBadgeClass;
+  protected readonly totalWorkflowSteps = TOTAL_WORKFLOW_STEPS;
   protected readonly taskStatuses: readonly LearningTaskStatus[] = [
     'pending',
     'in_progress',
@@ -69,6 +107,7 @@ export class AgentWorkflowPanel implements OnInit {
   ];
 
   protected readonly jobs = signal<JobApplication[]>([]);
+  protected readonly jobsTotal = signal(0);
   protected readonly resumes = signal<ResumeRead[]>([]);
   protected readonly workflows = signal<AgentWorkflowRunSummary[]>([]);
   protected readonly activeWorkflow = signal<AgentWorkflowRunRead | null>(null);
@@ -90,41 +129,92 @@ export class AgentWorkflowPanel implements OnInit {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly statusMessage = signal<string | null>(null);
 
+  protected readonly daysInvalid = computed(() => {
+    const n = Number(this.days());
+    return !Number.isInteger(n) || n < 1 || n > 14;
+  });
+
+  protected readonly startPrerequisiteHint = computed(() => {
+    if (this.running()) {
+      return null;
+    }
+    if (this.jdSourceMode() === 'saved' && this.selectedJobId() === null) {
+      return 'Select a saved application or switch to Paste JD.';
+    }
+    if (this.jdSourceMode() === 'paste' && !this.pastedJd().trim()) {
+      return 'Paste a job description to start the workflow.';
+    }
+    if (this.daysInvalid()) {
+      return 'Enter a whole number of days between 1 and 14.';
+    }
+    return null;
+  });
+
   ngOnInit(): void {
+    const initialId = this.initialJobId();
+    if (initialId !== null && initialId > 0) {
+      this.jdSourceMode.set('saved');
+      this.selectedJobId.set(initialId);
+    }
     this.loadAll();
   }
 
-  protected loadAll(): void {
+  public loadAll(): void {
     this.loading.set(true);
     this.errorMessage.set(null);
+    const errors: string[] = [];
 
     forkJoin({
-      jobs: this.careerApi.listJobs({ page: 1, page_size: 100 }),
-      resumes: this.analyzerApi.listResumes(),
-      workflows: this.agentApi.listWorkflows(),
-      tasks: this.agentApi.listTasks(this.taskStatusFilter() || undefined),
-    }).subscribe({
-      next: ({ jobs, resumes, workflows, tasks }) => {
+      jobs: this.careerApi.listJobs({ page: 1, page_size: 100 }).pipe(
+        catchError((err: unknown) => {
+          errors.push(this.resolveError(err, 'Unable to load saved applications.'));
+          return of(null);
+        }),
+      ),
+      resumes: this.analyzerApi.listResumes().pipe(
+        catchError((err: unknown) => {
+          errors.push(this.resolveError(err, 'Unable to load resumes.'));
+          return of(null);
+        }),
+      ),
+      workflows: this.agentApi.listWorkflows().pipe(
+        catchError((err: unknown) => {
+          errors.push(this.resolveError(err, 'Unable to load workflow history.'));
+          return of(null);
+        }),
+      ),
+      tasks: this.agentApi.listTasks(this.taskStatusFilter() || undefined).pipe(
+        catchError((err: unknown) => {
+          errors.push(this.resolveError(err, 'Unable to load learning tasks.'));
+          return of(null);
+        }),
+      ),
+    }).subscribe(({ jobs, resumes, workflows, tasks }) => {
+      if (jobs !== null) {
         this.jobs.set(jobs.items);
+        this.jobsTotal.set(jobs.total);
+      }
+      if (resumes !== null) {
         this.resumes.set(resumes);
         if (resumes.length > 0 && this.selectedResumeId() === null) {
           this.selectedResumeId.set(resumes[0].id);
         }
+      }
+      if (workflows !== null) {
         this.workflows.set(workflows);
+      }
+      if (tasks !== null) {
         this.tasks.set(tasks);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        this.errorMessage.set(
-          err instanceof Error ? err.message : 'Unable to load workflows and tasks.',
-        );
-        this.loading.set(false);
-      },
+      }
+      if (errors.length > 0) {
+        this.errorMessage.set(errors[0]);
+      }
+      this.loading.set(false);
     });
   }
 
   protected canStart(): boolean {
-    if (this.running()) {
+    if (this.running() || this.daysInvalid()) {
       return false;
     }
     return this.jdSourceMode() === 'saved'
@@ -134,7 +224,7 @@ export class AgentWorkflowPanel implements OnInit {
 
   protected startWorkflow(): void {
     if (!this.canStart()) {
-      this.errorMessage.set('Select a saved job or paste a job description first.');
+      this.errorMessage.set('Select a saved job or paste a job description first (1–14 days).');
       return;
     }
     this.running.set(true);
@@ -150,7 +240,7 @@ export class AgentWorkflowPanel implements OnInit {
       .startWorkflow({
         ...source,
         resume_id: this.selectedResumeId(),
-        days: Math.min(Math.max(Number(this.days()) || 7, 1), 14),
+        days: Number(this.days()),
       })
       .subscribe({
         next: (run) => {
@@ -166,10 +256,11 @@ export class AgentWorkflowPanel implements OnInit {
             ...list,
           ]);
           this.running.set(false);
+          this.scrollToWorkflow();
         },
         error: (err: unknown) => {
           this.errorMessage.set(
-            err instanceof Error ? err.message : 'Unable to start preparation workflow.',
+            this.resolveError(err, 'Unable to start preparation workflow.'),
           );
           this.running.set(false);
         },
@@ -183,11 +274,10 @@ export class AgentWorkflowPanel implements OnInit {
       next: (run) => {
         this.setActiveWorkflow(run);
         this.loading.set(false);
+        this.scrollToWorkflow();
       },
       error: (err: unknown) => {
-        this.errorMessage.set(
-          err instanceof Error ? err.message : 'Unable to load workflow run.',
-        );
+        this.errorMessage.set(this.resolveError(err, 'Unable to load workflow run.'));
         this.loading.set(false);
       },
     });
@@ -203,6 +293,22 @@ export class AgentWorkflowPanel implements OnInit {
       }
       return next;
     });
+  }
+
+  protected selectAllProposedTasks(): void {
+    const count = this.activeWorkflow()?.result_data?.proposed_tasks?.length ?? 0;
+    this.selectedTaskIndices.set(new Set(Array.from({ length: count }, (_, idx) => idx)));
+  }
+
+  protected clearProposedTasks(): void {
+    this.selectedTaskIndices.set(new Set());
+  }
+
+  protected scrollToApprovalPanel(): void {
+    const el = this.elementRef.nativeElement.querySelector<HTMLElement>(
+      '[data-testid="approval-panel"]',
+    );
+    safeScrollIntoView(el, 'center');
   }
 
   protected approveActiveWorkflow(): void {
@@ -225,15 +331,40 @@ export class AgentWorkflowPanel implements OnInit {
           this.setActiveWorkflow(updated);
           this.updateWorkflowSummary(updated);
           this.refreshTasks();
-          this.statusMessage.set('Approved learning tasks saved.');
-          this.deciding.set(false);
-        },
-        error: (err: unknown) => {
-          this.errorMessage.set(
-            err instanceof Error ? err.message : 'Failed to approve workflow.',
+          this.statusMessage.set(
+            `Saved ${indices.length} approved learning task${indices.length === 1 ? '' : 's'}.`,
           );
           this.deciding.set(false);
         },
+        error: (err: unknown) => {
+          this.errorMessage.set(this.resolveError(err, 'Failed to approve workflow.'));
+          this.deciding.set(false);
+        },
+      });
+  }
+
+  protected confirmRejectActiveWorkflow(): void {
+    const run = this.activeWorkflow();
+    if (!run || run.workflow_status !== 'awaiting_approval' || this.deciding()) {
+      return;
+    }
+
+    const data: ConfirmDialogData = {
+      title: 'Reject proposed tasks?',
+      message: 'Rejecting ends this workflow run without saving any learning tasks to your records.',
+      confirmLabel: 'Reject tasks',
+      cancelLabel: 'Go back',
+      confirmVariant: 'danger',
+    };
+
+    this.dialog
+      .open(ConfirmDialog, { width: '420px', role: 'alertdialog', data })
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((confirmed) => {
+        if (confirmed) {
+          this.rejectActiveWorkflow();
+        }
       });
   }
 
@@ -258,9 +389,7 @@ export class AgentWorkflowPanel implements OnInit {
           this.deciding.set(false);
         },
         error: (err: unknown) => {
-          this.errorMessage.set(
-            err instanceof Error ? err.message : 'Failed to reject workflow.',
-          );
+          this.errorMessage.set(this.resolveError(err, 'Failed to reject workflow.'));
           this.deciding.set(false);
         },
       });
@@ -272,24 +401,32 @@ export class AgentWorkflowPanel implements OnInit {
   }
 
   protected updateTaskStatus(taskId: number, status: LearningTaskStatus): void {
+    this.errorMessage.set(null);
     this.agentApi.updateTaskStatus(taskId, status).subscribe({
       next: (updated) => {
-        this.tasks.update((list) => list.map((item) => (item.id === taskId ? updated : item)));
+        const activeFilter = this.taskStatusFilter();
+        this.tasks.update((list) => {
+          const next = list.map((item) => (item.id === taskId ? updated : item));
+          return activeFilter ? next.filter((item) => item.status === activeFilter) : next;
+        });
+        this.snackBar.open(`Task moved to ${formatEnumLabel(updated.status)}.`, 'Dismiss', {
+          duration: 2800,
+        });
       },
       error: (err: unknown) => {
-        this.errorMessage.set(
-          err instanceof Error ? err.message : 'Unable to update task status.',
-        );
+        this.errorMessage.set(this.resolveError(err, 'Unable to update task status.'));
+        // Re-sync task select controls with server truth after a failed update.
+        this.refreshTasks();
       },
     });
   }
 
   protected formatStep(step: string): string {
-    return STEP_LABELS[step] ?? step.replaceAll('_', ' ');
+    return STEP_LABELS[step] ?? formatEnumLabel(step);
   }
 
   protected formatWorkflowStatus(status: string): string {
-    return status.replaceAll('_', ' ');
+    return formatEnumLabel(status);
   }
 
   protected getStatusBadgeClass(status: string): string {
@@ -334,10 +471,24 @@ export class AgentWorkflowPanel implements OnInit {
     this.agentApi.listTasks(this.taskStatusFilter() || undefined).subscribe({
       next: (list) => this.tasks.set(list),
       error: (err: unknown) => {
-        this.errorMessage.set(
-          err instanceof Error ? err.message : 'Unable to load learning tasks.',
-        );
+        this.errorMessage.set(this.resolveError(err, 'Unable to load learning tasks.'));
       },
     });
+  }
+
+  private scrollToWorkflow(): void {
+    setTimeout(() => {
+      const el = this.elementRef.nativeElement.querySelector<HTMLElement>(
+        '[data-testid="active-workflow-card"]',
+      );
+      safeScrollIntoView(el, 'start');
+    });
+  }
+
+  private resolveError(err: unknown, fallback: string): string {
+    if (err instanceof Error && err.name === 'ApiClientError') {
+      return err.message;
+    }
+    return extractApiErrorMessage(err) || fallback;
   }
 }

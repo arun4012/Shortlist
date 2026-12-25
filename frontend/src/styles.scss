@@ -10,16 +10,30 @@
   --app-text-muted: #4a5568;
   --app-text-subtle: #5f6c80;
   --app-primary: #1554c0;
+  --app-primary-hover: #10439c;
   --app-primary-soft: #e8f0fe;
+  --app-primary-on-soft: #15469b;
+  --app-info: #1e3a8a;
+  --app-info-bg: #eff6ff;
+  --app-info-border: #bfdbfe;
+  --app-success: #166534;
+  --app-success-bg: #f0fdf4;
+  --app-success-border: #bbf7d0;
+  --app-warning: #854d0e;
+  --app-warning-bg: #fffbeb;
+  --app-warning-border: #fde68a;
   --app-danger: #b91c1c;
   --app-danger-hover: #991b1b;
   --app-danger-soft: #fef2f2;
+  --app-danger-border: #fecaca;
   --app-focus-ring: #1a56db;
   --app-radius: 10px;
 }
 
 html {
   color-scheme: light;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
   @include mat.theme(
     (
       color: (
@@ -33,11 +47,25 @@ html {
       density: 0,
     )
   );
+  /* Align Angular Material M3 primary accent with --app-primary */
+  --mat-sys-primary: var(--app-primary);
+  --mat-sys-on-primary: #ffffff;
+  --mat-sys-primary-container: var(--app-primary-soft);
+  --mat-sys-on-primary-container: var(--app-primary-on-soft);
+  --mat-sys-secondary-container: var(--app-primary-soft);
+  --mat-sys-on-secondary-container: var(--app-primary-on-soft);
+  --mat-sys-outline-variant: var(--app-border);
   --mat-sidenav-container-shape: 0px;
   --mat-sidenav-container-divider-color: var(--app-border);
   --mat-card-outlined-container-shape: var(--app-radius);
   --mat-card-outlined-outline-color: var(--app-border);
   --mat-card-outlined-container-color: var(--app-surface);
+  --mat-tab-active-indicator-color: var(--app-primary);
+  --mat-tab-active-label-text-color: var(--app-primary);
+  --mat-tab-active-hover-label-text-color: var(--app-primary-hover);
+  --mat-tab-active-focus-label-text-color: var(--app-primary);
+  --mat-tab-active-focus-indicator-color: var(--app-primary);
+  --mat-tab-active-hover-indicator-color: var(--app-primary-hover);
 }
 
 html,
@@ -64,7 +92,11 @@ body {
   color: #0f172a;
 }
 
-:focus-visible {
+:focus-visible,
+button:focus-visible,
+a:focus-visible,
+[role='tab']:focus-visible,
+.mat-mdc-button-base:focus-visible {
   outline: 2px solid var(--app-focus-ring);
   outline-offset: 2px;
 }
@@ -75,6 +107,207 @@ a {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 1000;
+  padding: 0.65rem 1rem;
+  border-radius: 8px;
+  background-color: var(--app-primary);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 4px 12px rgba(20, 28, 39, 0.2);
+}
+
+.skip-link:focus {
+  top: 0.75rem;
+  outline: 2px solid #ffffff;
+  outline-offset: -3px;
+}
+
+/* Unified Operate-mode card typography & spacing rhythm */
+mat-card.mat-mdc-card .mat-mdc-card-header {
+  padding: 1.1rem 1.25rem 0.6rem;
+}
+
+mat-card.mat-mdc-card .mat-mdc-card-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--app-text);
+}
+
+mat-card.mat-mdc-card .mat-mdc-card-subtitle {
+  margin-top: 0.2rem;
+  font-size: 0.85rem;
+  color: var(--app-text-muted);
+}
+
+mat-card.mat-mdc-card .mat-mdc-card-content {
+  padding: 0.25rem 1.25rem 1.25rem;
+}
+
+mat-card.mat-mdc-card .mat-mdc-card-content:first-child {
+  padding-top: 1.15rem;
+}
+
+/* Shared page-level layout & copy utilities */
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1.15rem;
+  flex-wrap: wrap;
+}
+
+.page-header h1 {
+  margin: 0;
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--app-text);
+}
+
+.page-header p {
+  margin: 0.25rem 0 0;
+  color: var(--app-text-muted);
+  font-size: 0.9375rem;
+  max-width: 68ch;
+  text-wrap: pretty;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.updated-meta {
+  font-size: 0.78rem;
+  color: var(--app-text-subtle);
+  white-space: nowrap;
+}
+
+.loading-bar {
+  margin-bottom: 1rem;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.privacy-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  padding: 0.7rem 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--app-info-border);
+  background-color: var(--app-info-bg);
+  color: var(--app-info);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.privacy-notice-icon {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+
+.empty-state {
+  margin: 0;
+  color: var(--app-text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.empty-state-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.inline-helper {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--app-text-subtle);
+  line-height: 1.4;
+}
+
+.action-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.section-heading {
+  margin: 0 0 0.75rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--app-text);
+}
+
+.plain-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--app-text-muted);
+  font-size: 0.9rem;
+  max-width: 72ch;
+  overflow-wrap: anywhere;
+}
+
+.wrap-text {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+/* Segmented toggle group alignment (M3) */
+.mode-toggle-group.mat-button-toggle-group {
+  margin-bottom: 1rem;
+  border-color: var(--app-border-strong);
+  border-radius: 8px;
+}
+
+.mode-toggle-group .mat-button-toggle-checked {
+  background-color: var(--app-primary-soft);
+  color: var(--app-primary-on-soft);
+}
+
+.mode-toggle-group .mat-button-toggle-label-content {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 38px;
+  padding: 0 0.95rem;
 }
 
 /* Consistent descender clearance for native date/datetime-local inputs inside Material fields */
@@ -96,7 +329,7 @@ input[type='datetime-local'].mat-mdc-input-element::-webkit-datetime-edit-fields
   padding: 2px 0 3px;
 }
 
-/* Destructive action buttons (semantic danger tokens for M3 buttons) */
+/* Destructive action buttons (semantic danger tokens for filled, outlined, and text M3 buttons) */
 .btn-danger {
   --mat-button-filled-container-color: var(--app-danger);
   --mat-button-filled-label-text-color: #ffffff;
@@ -110,13 +343,22 @@ input[type='datetime-local'].mat-mdc-input-element::-webkit-datetime-edit-fields
   --mat-button-filled-container-color: var(--app-danger-hover);
 }
 
-.btn-danger-text {
+.btn-danger-text,
+.btn-danger-outlined {
   --mat-button-text-label-text-color: var(--app-danger);
   --mat-button-text-state-layer-color: var(--app-danger);
+  --mat-button-outlined-label-text-color: var(--app-danger);
+  --mat-button-outlined-outline-color: var(--app-danger-border);
+  --mat-button-outlined-state-layer-color: var(--app-danger);
   --mat-sys-primary: var(--app-danger);
 }
 
-/* Status badges (all >= 4.5:1 WCAG AA text contrast) */
+.btn-danger-outlined:hover:not(:disabled) {
+  --mat-button-outlined-outline-color: var(--app-danger);
+  background-color: var(--app-danger-soft);
+}
+
+/* Status, evidence, and score badges (all >= 4.5:1 WCAG AA text contrast) */
 .status-badge {
   display: inline-flex;
   align-items: center;
@@ -168,15 +410,64 @@ input[type='datetime-local'].mat-mdc-input-element::-webkit-datetime-edit-fields
   color: #334155;
 }
 
-.overdue-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.12rem 0.5rem;
-  border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 600;
+/* Distinct semantic evidence badges (PRD "evidence over fabrication") */
+.evidence-demonstrated {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.evidence-self-reported {
+  background-color: #e0f2fe;
+  color: #075985;
+}
+
+.evidence-learning {
+  background-color: #fef3c7;
+  color: #854d0e;
+}
+
+.evidence-insufficient {
+  background-color: #ffedd5;
+  color: #9a3412;
+}
+
+.evidence-missing {
   background-color: #fee2e2;
   color: #991b1b;
+}
+
+/* Score band badges (1-5 evaluation scale) */
+.score-strong {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.score-solid {
+  background-color: #e6effe;
+  color: #15469b;
+}
+
+.score-developing {
+  background-color: #ffedd5;
+  color: #9a3412;
+}
+
+/* Lightweight CSS skeleton placeholders */
+@keyframes app-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.skeleton-block {
+  display: block;
+  border-radius: 6px;
+  background-color: #e2e8f0;
+  animation: app-skeleton-pulse 1.5s ease-in-out infinite;
 }
 
 /* Consistent subtle scrollbars */
@@ -202,11 +493,52 @@ input[type='datetime-local'].mat-mdc-input-element::-webkit-datetime-edit-fields
   background-clip: content-box;
 }
 
+/* Keep mobile tab labels visible without mid-word pagination clipping at 390px */
+@media (max-width: 640px) {
+  .workspace-tabs .mat-mdc-tab {
+    min-width: 0;
+    padding: 0 10px;
+    flex-grow: 1;
+  }
+
+  .workspace-tabs .mdc-tab__text-label {
+    font-size: 0.8125rem;
+    letter-spacing: 0;
+  }
+
+  .workspace-tabs .mat-mdc-tab-header-pagination {
+    display: none;
+  }
+}
+
+/* Flattened expansion panels inside report/prep views */
+.flat-expansion.mat-accordion .mat-expansion-panel {
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  box-shadow: none;
+  background-color: var(--app-surface);
+}
+
+.flat-expansion.mat-accordion .mat-expansion-panel:not(:last-child) {
+  margin-bottom: 0.6rem;
+}
+
+.flat-expansion .mat-expansion-panel-header {
+  min-height: 48px;
+  padding: 0 1rem;
+}
+
+.flat-expansion .mat-expansion-panel-body {
+  padding: 0 1rem 1rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     scroll-behavior: auto !important;
-    transition-duration: 0.08s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

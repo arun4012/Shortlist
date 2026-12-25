@@ -1,22 +1,34 @@
-@if (loading() || uploading() || querying()) {
-  <mat-progress-bar mode="indeterminate" class="loading-bar" aria-label="Working" />
+@if (loading() || uploading() || querying() || deletingDocId() !== null) {
+  <mat-progress-bar
+    mode="indeterminate"
+    class="loading-bar"
+    [attr.aria-label]="
+      uploading() ? 'Uploading document' : querying() ? 'Searching documents' : deletingDocId() !== null ? 'Deleting document' : 'Loading documents'
+    "
+  />
 }
 
 @if (errorMessage(); as error) {
-  <mat-card appearance="outlined" class="error-card" role="alert">
-    <mat-card-content>{{ error }}</mat-card-content>
-  </mat-card>
+  <app-feedback-banner
+    variant="error"
+    [message]="error"
+    [showRetry]="true"
+    (retry)="loadDocuments()"
+  />
 }
 
 @if (statusMessage(); as msg) {
-  <mat-card appearance="outlined" class="success-card" role="status">
-    <mat-card-content>{{ msg }}</mat-card-content>
-  </mat-card>
+  <app-feedback-banner
+    variant="success"
+    [message]="msg"
+    [dismissible]="true"
+    (dismiss)="statusMessage.set(null)"
+  />
 }
 
 <mat-card appearance="outlined" class="panel-card">
   <mat-card-header>
-    <mat-card-title>Career Documents</mat-card-title>
+    <h2 mat-card-title>Career Documents</h2>
   </mat-card-header>
   <mat-card-content>
     <div class="upload-row">
@@ -31,12 +43,13 @@
       <button
         mat-stroked-button
         type="button"
-        [disabled]="uploading()"
+        [disabled]="uploading() || deletingDocId() !== null"
         (click)="docInput.click()"
       >
         {{ uploading() ? 'Uploading...' : 'Upload PDF / DOCX / TXT / MD' }}
       </button>
     </div>
+    <p class="upload-hint">Accepted formats: PDF, DOCX, TXT, or MD, max 5 MB.</p>
 
     @if (documents().length === 0) {
       <p class="empty-state">No career documents uploaded yet. Upload notes or guides to ask grounded questions.</p>
@@ -44,10 +57,10 @@
       <ul class="doc-list" data-testid="documents-list">
         @for (doc of documents(); track doc.id) {
           <li class="doc-row">
-            <div>
+            <div class="wrap-text">
               <div class="doc-title">{{ doc.file_name }}</div>
               <div class="doc-meta tabular-nums">
-                {{ doc.file_type.toUpperCase() }} · {{ doc.character_count }} chars ·
+                {{ doc.file_type.toUpperCase() }} · {{ doc.character_count | number }} chars ·
                 {{ normalizeUtcTimestamp(doc.uploaded_at) | date: 'medium' }}
               </div>
             </div>
@@ -55,10 +68,12 @@
               mat-button
               type="button"
               class="btn-danger-text"
+              [disabled]="deletingDocId() === doc.id"
+              [attr.aria-label]="'Delete ' + doc.file_name"
               [attr.data-testid]="'delete-doc-' + doc.id"
               (click)="confirmDeleteDocument(doc)"
             >
-              Delete
+              {{ deletingDocId() === doc.id ? 'Deleting...' : 'Delete' }}
             </button>
           </li>
         }
@@ -69,7 +84,7 @@
 
 <mat-card appearance="outlined" class="panel-card">
   <mat-card-header>
-    <mat-card-title>Ask Your Career Documents</mat-card-title>
+    <h2 mat-card-title>Ask Your Career Documents</h2>
   </mat-card-header>
   <mat-card-content>
     <mat-form-field appearance="outline" class="full-width">
@@ -80,16 +95,23 @@
         placeholder="e.g. What did my system design notes say about caching?"
         [ngModel]="question()"
         (ngModelChange)="question.set($event)"
+        (keydown)="onQuestionKeydown($event)"
         data-testid="rag-question-input"
       ></textarea>
+      <mat-hint>Press Ctrl+Enter (or Cmd+Enter) to submit</mat-hint>
     </mat-form-field>
 
     <div class="action-bar">
+      @if (documents().length === 0) {
+        <p class="inline-helper">Upload at least one document above before asking a question.</p>
+      } @else if (!question().trim() && !querying()) {
+        <p class="inline-helper">Type a question to search your uploaded notes.</p>
+      }
       <button
         mat-flat-button
         color="primary"
         type="button"
-        [disabled]="querying() || !question().trim()"
+        [disabled]="querying() || !question().trim() || documents().length === 0"
         (click)="askQuestion()"
         data-testid="rag-ask-btn"
       >
@@ -97,36 +119,38 @@
       </button>
     </div>
 
-    @if (queryResponse(); as res) {
-      <div
-        class="answer-box"
-        [class.uncertainty-box]="!res.has_sufficient_context"
-        data-testid="rag-answer-box"
-      >
-        @if (!res.has_sufficient_context) {
-          <div class="uncertainty-label">Insufficient context in uploaded documents</div>
-        }
-        <p class="answer-text">{{ res.answer }}</p>
+    <div aria-live="polite">
+      @if (queryResponse(); as res) {
+        <div
+          class="answer-box"
+          [class.uncertainty-box]="!res.has_sufficient_context"
+          data-testid="rag-answer-box"
+        >
+          @if (!res.has_sufficient_context) {
+            <div class="uncertainty-label">Insufficient context in uploaded documents</div>
+          }
+          <p class="answer-text">{{ res.answer }}</p>
 
-        @if (res.sources.length > 0) {
-          <div class="sources-section" data-testid="rag-sources">
-            <div class="sources-title">Source References</div>
-            <ul class="source-list">
-              @for (src of res.sources; track src.source_id) {
-                <li class="source-item">
-                  <div class="source-header">
-                    <strong>[{{ src.source_id }}] {{ src.file_name }}</strong>
-                    <span class="source-meta tabular-nums">
-                      Chunk {{ src.chunk_index + 1 }} · Relevance {{ src.relevance_score * 100 | number: '1.0-0' }}%
-                    </span>
-                  </div>
-                  <p class="source-excerpt">{{ src.excerpt }}</p>
-                </li>
-              }
-            </ul>
-          </div>
-        }
-      </div>
-    }
+          @if (res.sources.length > 0) {
+            <div class="sources-section" data-testid="rag-sources">
+              <div class="sources-title">Source References</div>
+              <ul class="source-list">
+                @for (src of res.sources; track src.source_id) {
+                  <li class="source-item">
+                    <div class="source-header">
+                      <strong class="wrap-text">[{{ src.source_id }}] {{ src.file_name }}</strong>
+                      <span class="source-meta tabular-nums">
+                        Excerpt {{ src.chunk_index + 1 }} · Relevance {{ src.relevance_score * 100 | number: '1.0-0' }}%
+                      </span>
+                    </div>
+                    <p class="source-excerpt">{{ src.excerpt }}</p>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        </div>
+      }
+    </div>
   </mat-card-content>
 </mat-card>

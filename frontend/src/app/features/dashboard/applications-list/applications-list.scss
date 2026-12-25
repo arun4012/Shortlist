@@ -2,14 +2,6 @@
   margin-bottom: 1.75rem;
 }
 
-.applications-card mat-card-header {
-  padding: 1rem 1.25rem 0.75rem;
-}
-
-.applications-card mat-card-content {
-  padding: 0 1.25rem 0.75rem;
-}
-
 .filters-row {
   display: flex;
   flex-wrap: wrap;
@@ -34,18 +26,9 @@
   margin-bottom: 0.75rem;
 }
 
-.list-error {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  margin-bottom: 0.75rem;
-  border: 1px solid #f5c2c7;
-  border-radius: 8px;
-  background-color: var(--app-danger-soft);
-  color: var(--app-danger);
+.stale-dim {
+  opacity: 0.65;
+  transition: opacity 160ms ease;
 }
 
 .table-wrapper {
@@ -61,6 +44,18 @@
 
 .applications-table .mat-mdc-row:hover {
   background-color: var(--app-surface-subtle);
+}
+
+.row-title-link {
+  font-weight: 600;
+  color: var(--app-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.row-title-link:hover {
+  color: var(--app-primary);
+  text-decoration: underline;
 }
 
 .date-cell {
@@ -81,13 +76,76 @@
 .action-group {
   display: inline-flex;
   align-items: center;
-  gap: 0.15rem;
+  gap: 0.25rem;
 }
 
-.empty-state {
-  margin: 0.75rem 0 1.25rem;
+.delete-action {
+  margin-left: 0.45rem;
+}
+
+.mobile-cards {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.mobile-job-card {
+  padding: 0.9rem;
+  border-radius: 8px;
+  border: 1px solid var(--app-border);
+  background-color: var(--app-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.mobile-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.mobile-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.mobile-company {
+  font-size: 0.85rem;
   color: var(--app-text-muted);
-  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.mobile-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  font-size: 0.82rem;
+  color: var(--app-text-muted);
+}
+
+.mobile-card-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (max-width: 720px) {
+  .desktop-table {
+    display: none;
+  }
+
+  .mobile-cards {
+    display: flex;
+  }
 }
 
 @media (max-width: 640px) {
