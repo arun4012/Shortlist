@@ -60,6 +60,10 @@ Copy-Item .env.example .env
 | `AUTH_PASSWORD_HASH` | *(empty)* | Bcrypt hash generated via `python -m app.core.auth` |
 | `AUTH_SECRET_KEY` | *(empty)* | HMAC-SHA256 signing secret generated via `python -m app.core.auth` |
 | `AUTH_TOKEN_TTL_HOURS` | `24` | Bearer token expiration window in hours |
+| `LANGFUSE_ENABLED` | `false` | Enable optional Langfuse metadata tracing (`langfuse<5` on Python 3.9) |
+| `LANGFUSE_PUBLIC_KEY` | *(empty)* | Optional Langfuse public key (never logged) |
+| `LANGFUSE_SECRET_KEY` | *(empty)* | Optional Langfuse secret key (never logged) |
+| `LANGFUSE_HOST` | `https://cloud.langfuse.com` | Langfuse host URL |
 
 ### Backend Tests
 
@@ -170,6 +174,6 @@ cd d:\CareerOS\backend
 
 - Live Google Gemini API (`gemini-3.5-flash-lite`) & local `all-MiniLM-L6-v2` + ChromaDB smoke tests have passed (requires your own `LLM_API_KEY` in `backend/.env` for live AI calls).
 - Optional `ragas` LLM-as-judge adapter install (requires approving a pinned `ragas` version).
-- Langfuse tracing & observability (PRD Section 7.4 / Week 7).
+- Optional `langfuse<5` SDK install for live Langfuse cloud delivery (privacy-safe metadata tracing & structured JSON logs are active in `backend/app/core/observability.py`).
 - MCP tool server integration (PRD Section 6.6).
-- Docker packaging (PRD Week 8; GitHub Actions CI is already active in `.github/workflows/ci.yml`).
+- Docker packaging (deferred — current deployment runs cleanly on Vercel + Render Free + Neon PostgreSQL, and CI runs in `.github/workflows/ci.yml`).

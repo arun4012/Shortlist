@@ -1,10 +1,11 @@
 from abc import ABC, abstractmethod
 import json
-from typing import Type, TypeVar
+from typing import Optional, Type, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
 from app.core.config import Settings
+from app.core.observability import ObservabilityTracer, get_tracer
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -39,7 +40,14 @@ class LangChainGeminiProvider(LLMProvider):
 
     provider_name = "gemini"
 
-    def __init__(self, *, api_key: str, model_name: str, temperature: float = 0.1) -> None:
+    def __init__(
+        self,
+        *,
+        api_key: str,
+        model_name: str,
+        temperature: float = 0.1,
+        tracer: Optional[ObservabilityTracer] = None,
+    ) -> None:
         if not api_key or not api_key.strip():
             raise LLMConfigurationError(
                 "LLM_API_KEY is not configured. Set LLM_API_KEY in backend/.env to enable Gemini."
@@ -47,6 +55,7 @@ class LangChainGeminiProvider(LLMProvider):
         self.model_name = model_name
         self._api_key = api_key.strip()
         self._temperature = temperature
+        self._tracer = tracer
 
     def generate_structured(
         self,
@@ -63,34 +72,43 @@ class LangChainGeminiProvider(LLMProvider):
                 "Gemini dependencies are not installed. Install backend/requirements.txt."
             ) from exc
 
-        try:
-            llm = ChatGoogleGenerativeAI(
-                model=self.model_name,
-                google_api_key=self._api_key,
-                temperature=self._temperature,
-                max_retries=1,
-            )
-            structured_llm = llm.with_structured_output(schema, method="json_mode")
-            schema_json = json.dumps(schema.model_json_schema(), ensure_ascii=True)
-            enforced_system_prompt = (
-                f"{system_prompt}\n\n"
-                "Return ONLY a single valid JSON object conforming strictly to this JSON Schema "
-                "(match every field name and JSON type exactly — strings as strings, arrays as arrays):\n"
-                f"{schema_json}"
-            )
-            result = structured_llm.invoke(
-                [
-                    SystemMessage(content=enforced_system_prompt),
-                    HumanMessage(content=user_prompt),
-                ]
-            )
-        except Exception as exc:
-            # Avoid leaking document contents or API keys in error messages.
-            raise LLMProviderError(
-                f"LLM provider '{self.provider_name}' failed to generate a response ({type(exc).__name__})."
-            ) from exc
+        tracer = self._tracer or get_tracer()
+        with tracer.span(
+            "llm.generate_structured",
+            {
+                "provider": self.provider_name,
+                "model": self.model_name,
+                "schema": schema.__name__,
+            },
+        ):
+            try:
+                llm = ChatGoogleGenerativeAI(
+                    model=self.model_name,
+                    google_api_key=self._api_key,
+                    temperature=self._temperature,
+                    max_retries=1,
+                )
+                structured_llm = llm.with_structured_output(schema, method="json_mode")
+                schema_json = json.dumps(schema.model_json_schema(), ensure_ascii=True)
+                enforced_system_prompt = (
+                    f"{system_prompt}\n\n"
+                    "Return ONLY a single valid JSON object conforming strictly to this JSON Schema "
+                    "(match every field name and JSON type exactly — strings as strings, arrays as arrays):\n"
+                    f"{schema_json}"
+                )
+                result = structured_llm.invoke(
+                    [
+                        SystemMessage(content=enforced_system_prompt),
+                        HumanMessage(content=user_prompt),
+                    ]
+                )
+            except Exception as exc:
+                # Avoid leaking document contents or API keys in error messages.
+                raise LLMProviderError(
+                    f"LLM provider '{self.provider_name}' failed to generate a response ({type(exc).__name__})."
+                ) from exc
 
-        return validate_structured_output(result, schema)
+            return validate_structured_output(result, schema)
 
 
 def validate_structured_output(raw_output: object, schema: Type[T]) -> T:

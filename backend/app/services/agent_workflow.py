@@ -8,6 +8,7 @@ from langgraph.types import Command, interrupt
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core.observability import ObservabilityTracer, get_tracer
 from app.models.agent import AgentWorkflowRun
 from app.models.job_application import utc_now
 from app.schemas.agent import (
@@ -92,24 +93,47 @@ class JobPreparationWorkflowService:
         tools: CareerAgentTools,
         llm_provider: LLMProvider,
         max_retries: int = 2,
+        tracer: Optional[ObservabilityTracer] = None,
     ) -> None:
         self._db = db
         self._tools = tools
         self._llm = llm_provider
         self._max_retries = max(1, int(max_retries))
+        self._tracer = tracer
         self._checkpointer = MemorySaver()
+
+    def _trace_node(
+        self,
+        step_name: str,
+        fn: Callable[[PrepWorkflowState], Dict[str, Any]],
+    ) -> Callable[[PrepWorkflowState], Dict[str, Any]]:
+        def _wrapped(state: PrepWorkflowState) -> Dict[str, Any]:
+            tracer = self._tracer or get_tracer()
+            with tracer.span(
+                "agent.workflow_node",
+                {
+                    "component": "agent_workflow",
+                    "workflow_id": state.get("workflow_id"),
+                    "workflow_step": step_name,
+                    "days": state.get("days"),
+                },
+            ):
+                return fn(state)
+
+        return _wrapped
 
     def _build_graph(self):
         graph = StateGraph(PrepWorkflowState)
 
-        graph.add_node("retrieve_context", self._node_retrieve_context)
-        graph.add_node("analyze_requirements", self._node_analyze_requirements)
-        graph.add_node("identify_skill_gaps", self._node_identify_skill_gaps)
-        graph.add_node("retrieve_rag_notes", self._node_retrieve_rag_notes)
-        graph.add_node("generate_questions", self._node_generate_questions)
-        graph.add_node("generate_plan", self._node_generate_plan)
+        graph.add_node("retrieve_context", self._trace_node("retrieve_context", self._node_retrieve_context))
+        graph.add_node("analyze_requirements", self._trace_node("analyze_requirements", self._node_analyze_requirements))
+        graph.add_node("identify_skill_gaps", self._trace_node("identify_skill_gaps", self._node_identify_skill_gaps))
+        graph.add_node("retrieve_rag_notes", self._trace_node("retrieve_rag_notes", self._node_retrieve_rag_notes))
+        graph.add_node("generate_questions", self._trace_node("generate_questions", self._node_generate_questions))
+        graph.add_node("generate_plan", self._trace_node("generate_plan", self._node_generate_plan))
+        # Leave await_approval unwrapped so LangGraph GraphInterrupt is not logged as an error.
         graph.add_node("await_approval", self._node_await_approval)
-        graph.add_node("apply_decision", self._node_apply_decision)
+        graph.add_node("apply_decision", self._trace_node("apply_decision", self._node_apply_decision))
 
         graph.add_edge(START, "retrieve_context")
         graph.add_edge("retrieve_context", "analyze_requirements")

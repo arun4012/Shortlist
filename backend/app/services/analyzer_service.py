@@ -5,6 +5,7 @@ from typing import List, Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.observability import ObservabilityTracer, get_tracer
 from app.models.analyzer import (
     AnalysisResult,
     Document,
@@ -84,10 +85,12 @@ class AnalyzerService:
         db: Session,
         storage: LocalFileStorage,
         vector_store: Optional[VectorStore] = None,
+        tracer: Optional[ObservabilityTracer] = None,
     ) -> None:
         self._db = db
         self._storage = storage
         self._vector_store = vector_store
+        self._tracer = tracer
 
     def upload_resume(self, *, filename: str, content: bytes) -> ResumeRead:
         display_name = sanitize_display_filename(filename)
@@ -215,80 +218,99 @@ class AnalyzerService:
         min_relevance: float,
         llm_provider: LLMProvider,
     ) -> KnowledgeQueryResponse:
-        if self._vector_store is None:
+        tracer = self._tracer or get_tracer()
+        with tracer.span(
+            "rag.query_knowledge",
+            {"top_k": top_k, "component": "analyzer"},
+        ) as span_meta:
+            if self._vector_store is None:
+                span_meta["chunk_count"] = 0
+                span_meta["relevant_chunk_count"] = 0
+                span_meta["has_sufficient_context"] = False
+                return KnowledgeQueryResponse(
+                    question=question,
+                    answer=_INSUFFICIENT_CONTEXT_MESSAGE,
+                    has_sufficient_context=False,
+                    sources=[],
+                )
+
+            from app.services.rag_store import reindex_missing_documents
+
+            reindexed = reindex_missing_documents(self._db, self._vector_store)
+            span_meta["reindexed_count"] = reindexed
+            candidates = self._vector_store.search(query=question, top_k=top_k)
+            relevant = [chunk for chunk in candidates if chunk.relevance_score >= min_relevance]
+            span_meta["chunk_count"] = len(candidates)
+            span_meta["relevant_chunk_count"] = len(relevant)
+            span_meta["top_relevance_score"] = (
+                candidates[0].relevance_score if candidates else 0.0
+            )
+            if not relevant:
+                span_meta["has_sufficient_context"] = False
+                return KnowledgeQueryResponse(
+                    question=question,
+                    answer=_INSUFFICIENT_CONTEXT_MESSAGE,
+                    has_sufficient_context=False,
+                    sources=[],
+                )
+
+            source_map = {}
+            prompt_sources = []
+            for idx, chunk in enumerate(relevant, start=1):
+                source_id = f"S{idx}"
+                source_map[source_id] = chunk
+                prompt_sources.append((source_id, chunk.file_name, chunk.chunk_index, chunk.text))
+
+            system_prompt, user_prompt = build_rag_qa_prompts(
+                question=question,
+                sources=prompt_sources,
+            )
+            llm_output = llm_provider.generate_structured(
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                schema=KnowledgeAnswerLLMOutput,
+            )
+
+            if not llm_output.has_sufficient_context:
+                span_meta["has_sufficient_context"] = False
+                span_meta["cited_source_count"] = 0
+                return KnowledgeQueryResponse(
+                    question=question,
+                    answer=llm_output.answer or _INSUFFICIENT_CONTEXT_MESSAGE,
+                    has_sufficient_context=False,
+                    sources=[],
+                )
+
+            cited_ids = [
+                sid.strip().strip("[]").upper()
+                for sid in llm_output.cited_source_ids
+                if sid.strip().strip("[]").upper() in source_map
+            ]
+            selected_ids = list(dict.fromkeys(cited_ids)) or list(source_map.keys())
+            span_meta["has_sufficient_context"] = True
+            span_meta["cited_source_count"] = len(selected_ids)
+            sources = [
+                KnowledgeSourceReference(
+                    source_id=sid,
+                    document_id=source_map[sid].document_id,
+                    file_name=source_map[sid].file_name,
+                    file_type=source_map[sid].file_type,
+                    chunk_index=source_map[sid].chunk_index,
+                    relevance_score=source_map[sid].relevance_score,
+                    excerpt=(
+                        source_map[sid].text[:280].rstrip() + "..."
+                        if len(source_map[sid].text) > 280
+                        else source_map[sid].text
+                    ),
+                )
+                for sid in selected_ids
+            ]
             return KnowledgeQueryResponse(
                 question=question,
-                answer=_INSUFFICIENT_CONTEXT_MESSAGE,
-                has_sufficient_context=False,
-                sources=[],
+                answer=llm_output.answer,
+                has_sufficient_context=True,
+                sources=sources,
             )
-
-        from app.services.rag_store import reindex_missing_documents
-
-        reindex_missing_documents(self._db, self._vector_store)
-        candidates = self._vector_store.search(query=question, top_k=top_k)
-        relevant = [chunk for chunk in candidates if chunk.relevance_score >= min_relevance]
-        if not relevant:
-            return KnowledgeQueryResponse(
-                question=question,
-                answer=_INSUFFICIENT_CONTEXT_MESSAGE,
-                has_sufficient_context=False,
-                sources=[],
-            )
-
-        source_map = {}
-        prompt_sources = []
-        for idx, chunk in enumerate(relevant, start=1):
-            source_id = f"S{idx}"
-            source_map[source_id] = chunk
-            prompt_sources.append((source_id, chunk.file_name, chunk.chunk_index, chunk.text))
-
-        system_prompt, user_prompt = build_rag_qa_prompts(
-            question=question,
-            sources=prompt_sources,
-        )
-        llm_output = llm_provider.generate_structured(
-            system_prompt=system_prompt,
-            user_prompt=user_prompt,
-            schema=KnowledgeAnswerLLMOutput,
-        )
-
-        if not llm_output.has_sufficient_context:
-            return KnowledgeQueryResponse(
-                question=question,
-                answer=llm_output.answer or _INSUFFICIENT_CONTEXT_MESSAGE,
-                has_sufficient_context=False,
-                sources=[],
-            )
-
-        cited_ids = [
-            sid.strip().strip("[]").upper()
-            for sid in llm_output.cited_source_ids
-            if sid.strip().strip("[]").upper() in source_map
-        ]
-        selected_ids = list(dict.fromkeys(cited_ids)) or list(source_map.keys())
-        sources = [
-            KnowledgeSourceReference(
-                source_id=sid,
-                document_id=source_map[sid].document_id,
-                file_name=source_map[sid].file_name,
-                file_type=source_map[sid].file_type,
-                chunk_index=source_map[sid].chunk_index,
-                relevance_score=source_map[sid].relevance_score,
-                excerpt=(
-                    source_map[sid].text[:280].rstrip() + "..."
-                    if len(source_map[sid].text) > 280
-                    else source_map[sid].text
-                ),
-            )
-            for sid in selected_ids
-        ]
-        return KnowledgeQueryResponse(
-            question=question,
-            answer=llm_output.answer,
-            has_sufficient_context=True,
-            sources=sources,
-        )
 
     def run_resume_match(
         self,

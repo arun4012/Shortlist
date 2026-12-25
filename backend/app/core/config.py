@@ -87,6 +87,10 @@ class Settings:
     auth_password_hash: str = field(default="", repr=False)
     auth_secret_key: str = field(default="", repr=False)
     auth_token_ttl_hours: int = 24
+    langfuse_enabled: bool = False
+    langfuse_public_key: str = field(default="", repr=False)
+    langfuse_secret_key: str = field(default="", repr=False)
+    langfuse_host: str = "https://cloud.langfuse.com"
 
 
 def build_settings(env_file: Path = BACKEND_DIR / ".env") -> Settings:
@@ -131,6 +135,13 @@ def build_settings(env_file: Path = BACKEND_DIR / ".env") -> Settings:
         auth_password_hash=os.getenv("AUTH_PASSWORD_HASH", "").strip(),
         auth_secret_key=os.getenv("AUTH_SECRET_KEY", "").strip(),
         auth_token_ttl_hours=_parse_positive_int(os.getenv("AUTH_TOKEN_TTL_HOURS", "24"), 24),
+        langfuse_enabled=_parse_bool(os.getenv("LANGFUSE_ENABLED", "false"), False),
+        langfuse_public_key=os.getenv("LANGFUSE_PUBLIC_KEY", "").strip(),
+        langfuse_secret_key=os.getenv("LANGFUSE_SECRET_KEY", "").strip(),
+        langfuse_host=(
+            os.getenv("LANGFUSE_HOST", "https://cloud.langfuse.com").strip()
+            or "https://cloud.langfuse.com"
+        ),
     )
 
 
