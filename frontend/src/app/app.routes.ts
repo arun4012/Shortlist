@@ -8,6 +8,11 @@ export const routes: Routes = [
       import('./features/dashboard/dashboard-page').then((m) => m.DashboardPage),
   },
   {
+    path: 'analyzer',
+    loadComponent: () =>
+      import('./features/analyzer/analyzer-page').then((m) => m.AnalyzerPage),
+  },
+  {
     path: 'jobs/new',
     loadComponent: () =>
       import('./features/jobs/job-form-page/job-form-page').then((m) => m.JobFormPage),

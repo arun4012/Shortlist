@@ -1,0 +1,338 @@
+<section class="page-header">
+  <div>
+    <h1>AI Career Analyzer</h1>
+    <p>Compare resumes against job descriptions, practice interviews, and query your career documents.</p>
+  </div>
+  <button mat-stroked-button type="button" (click)="loadWorkspace()" [disabled]="loading()">
+    Refresh
+  </button>
+</section>
+
+<div class="privacy-notice" role="note" data-testid="privacy-notice">
+  Extracted text from selected documents and job descriptions is sent to the configured external LLM provider during analysis. Avoid uploading confidential offer letters or sensitive employment records.
+</div>
+
+@if (loading() || uploadingResume() || analyzing()) {
+  <mat-progress-bar mode="indeterminate" class="loading-bar" aria-label="Working" />
+}
+
+@if (errorMessage(); as error) {
+  <mat-card appearance="outlined" class="feedback-card error-card" role="alert">
+    <mat-card-content>{{ error }}</mat-card-content>
+  </mat-card>
+}
+
+@if (statusMessage(); as msg) {
+  <mat-card appearance="outlined" class="feedback-card success-card" role="status">
+    <mat-card-content>{{ msg }}</mat-card-content>
+  </mat-card>
+}
+
+<mat-tab-group animationDuration="150ms" class="analyzer-tabs">
+  <mat-tab label="Resume & JD Match">
+    <div class="tab-content">
+      <div class="workspace-grid">
+        <mat-card appearance="outlined" class="panel-card">
+          <mat-card-header>
+            <mat-card-title>1. Resume</mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <div class="upload-row">
+              <input
+                #resumeInput
+                type="file"
+                accept=".pdf,.docx"
+                hidden
+                data-testid="resume-file-input"
+                (change)="onResumeFileSelected($event)"
+              />
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="uploadingResume()"
+                (click)="resumeInput.click()"
+              >
+                {{ uploadingResume() ? 'Uploading...' : 'Upload PDF / DOCX' }}
+              </button>
+              <button
+                mat-button
+                type="button"
+                class="btn-danger-text"
+                [disabled]="selectedResumeId() === null"
+                (click)="confirmDeleteResume()"
+              >
+                Delete selected
+              </button>
+            </div>
+
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Selected resume</mat-label>
+              <mat-select
+                [value]="selectedResumeId()"
+                (selectionChange)="selectedResumeId.set($event.value)"
+                data-testid="resume-select"
+              >
+                @for (resume of resumes(); track resume.id) {
+                  <mat-option [value]="resume.id">
+                    {{ resume.file_name }} (v{{ resume.version }})
+                  </mat-option>
+                }
+              </mat-select>
+              @if (resumes().length === 0) {
+                <mat-hint>Upload a PDF or DOCX resume to begin.</mat-hint>
+              }
+            </mat-form-field>
+          </mat-card-content>
+        </mat-card>
+
+        <mat-card appearance="outlined" class="panel-card">
+          <mat-card-header>
+            <mat-card-title>2. Job Description</mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <div class="mode-toggle" role="group" aria-label="Job description source">
+              <button
+                mat-stroked-button
+                type="button"
+                [class.mode-active]="jdSourceMode() === 'saved'"
+                (click)="jdSourceMode.set('saved')"
+                data-testid="jd-mode-saved"
+              >
+                Saved application
+              </button>
+              <button
+                mat-stroked-button
+                type="button"
+                [class.mode-active]="jdSourceMode() === 'paste'"
+                (click)="jdSourceMode.set('paste')"
+                data-testid="jd-mode-paste"
+              >
+                Paste JD
+              </button>
+            </div>
+
+            @if (jdSourceMode() === 'saved') {
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Saved job application</mat-label>
+                <mat-select
+                  [value]="selectedJobId()"
+                  (selectionChange)="selectedJobId.set($event.value)"
+                  data-testid="job-select"
+                >
+                  @for (job of jobs(); track job.id) {
+                    <mat-option [value]="job.id">
+                      {{ job.job_title }} — {{ job.company }}
+                    </mat-option>
+                  }
+                </mat-select>
+                @if (jobs().length === 0) {
+                  <mat-hint>No saved applications found. Switch to Paste JD.</mat-hint>
+                }
+              </mat-form-field>
+            } @else {
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Paste job description</mat-label>
+                <textarea
+                  matInput
+                  rows="5"
+                  [ngModel]="pastedJd()"
+                  (ngModelChange)="pastedJd.set($event)"
+                  data-testid="pasted-jd-input"
+                ></textarea>
+              </mat-form-field>
+            }
+          </mat-card-content>
+        </mat-card>
+      </div>
+
+      <div class="action-bar">
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          [disabled]="!canRunMatch()"
+          (click)="runMatch()"
+          data-testid="run-match-btn"
+        >
+          {{ analyzing() ? 'Analyzing...' : 'Analyze Match' }}
+        </button>
+      </div>
+
+      @if (activeReport(); as report) {
+        <mat-card appearance="outlined" class="report-card" data-testid="match-report">
+          <mat-card-header>
+            <mat-card-title>Match Report #{{ report.id }}</mat-card-title>
+            <mat-card-subtitle class="tabular-nums">
+              {{ normalizeUtcTimestamp(report.created_at) | date: 'medium' }}
+            </mat-card-subtitle>
+          </mat-card-header>
+
+          <mat-card-content class="report-sections">
+            <div class="summary-grid">
+              <div>
+                <h3>Resume Summary</h3>
+                <p class="prose-text">{{ report.analysis_result.resume_summary }}</p>
+              </div>
+              <div>
+                <h3>Job Description Summary</h3>
+                <p class="prose-text">{{ report.analysis_result.job_description_summary }}</p>
+              </div>
+            </div>
+
+            <div>
+              <h3>Experience Alignment</h3>
+              <p class="prose-text">{{ report.analysis_result.experience_alignment }}</p>
+            </div>
+
+            <div class="summary-grid">
+              <div>
+                <h3>Matching Skills</h3>
+                @if (report.analysis_result.matching_skills.length === 0) {
+                  <p class="empty-state">No matching skills identified.</p>
+                } @else {
+                  <ul class="detail-list">
+                    @for (item of report.analysis_result.matching_skills; track item.skill) {
+                      <li>
+                        <div class="skill-row">
+                          <strong>{{ item.skill }}</strong>
+                          <span class="status-badge status-offer">
+                            {{ formatEvidenceLevel(item.evidence_level) }}
+                          </span>
+                        </div>
+                        <p class="item-note">{{ item.evidence }}</p>
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+
+              <div>
+                <h3>Missing or Weakly Evidenced Skills</h3>
+                @if (report.analysis_result.missing_skills.length === 0) {
+                  <p class="empty-state">No missing skills flagged.</p>
+                } @else {
+                  <ul class="detail-list">
+                    @for (item of report.analysis_result.missing_skills; track item.skill) {
+                      <li>
+                        <div class="skill-row">
+                          <strong>{{ item.skill }}</strong>
+                          <span class="status-badge status-rejected">
+                            {{ formatEvidenceLevel(item.evidence_level) }}
+                          </span>
+                        </div>
+                        <p class="item-note">{{ item.reason }}</p>
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            </div>
+
+            @if (report.analysis_result.relevant_keywords.length > 0) {
+              <div>
+                <h3>Relevant ATS Keywords</h3>
+                <div class="chip-row">
+                  @for (keyword of report.analysis_result.relevant_keywords; track keyword) {
+                    <span class="keyword-pill">{{ keyword }}</span>
+                  }
+                </div>
+              </div>
+            }
+
+            <div class="summary-grid">
+              <div>
+                <h3>Resume Improvement Suggestions</h3>
+                <ul class="plain-list">
+                  @for (suggestion of report.analysis_result.resume_improvement_suggestions; track suggestion) {
+                    <li>{{ suggestion }}</li>
+                  }
+                </ul>
+              </div>
+              <div>
+                <h3>Interview Preparation Topics</h3>
+                <ul class="plain-list">
+                  @for (topic of report.analysis_result.interview_preparation_topics; track topic) {
+                    <li>{{ topic }}</li>
+                  }
+                </ul>
+              </div>
+            </div>
+
+            <div class="summary-grid">
+              <div>
+                <h3>Extracted Job Requirements</h3>
+                <ul class="plain-list">
+                  @for (req of report.analysis_result.jd_extraction.requirements; track req) {
+                    <li>{{ req }}</li>
+                  }
+                </ul>
+              </div>
+              <div>
+                <h3>Key Responsibilities</h3>
+                <ul class="plain-list">
+                  @for (resp of report.analysis_result.jd_extraction.responsibilities; track resp) {
+                    <li>{{ resp }}</li>
+                  }
+                </ul>
+              </div>
+            </div>
+
+            @if (report.analysis_result.analysis_limitations.length > 0) {
+              <div>
+                <h3>Analysis Limitations</h3>
+                <ul class="plain-list">
+                  @for (limitation of report.analysis_result.analysis_limitations; track limitation) {
+                    <li>{{ limitation }}</li>
+                  }
+                </ul>
+              </div>
+            }
+          </mat-card-content>
+        </mat-card>
+      }
+
+      <mat-card appearance="outlined" class="history-card">
+        <mat-card-header>
+          <mat-card-title>Analysis History</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          @if (analysisHistory().length === 0) {
+            <p class="empty-state">No saved analyses yet. Run a resume match above.</p>
+          } @else {
+            <ul class="history-list" data-testid="analysis-history-list">
+              @for (item of analysisHistory(); track item.id) {
+                <li class="history-row">
+                  <div>
+                    <div class="history-title">Report #{{ item.id }} — {{ item.analysis_type }}</div>
+                    <div class="history-date tabular-nums">
+                      {{ normalizeUtcTimestamp(item.created_at) | date: 'medium' }}
+                    </div>
+                  </div>
+                  <button mat-button type="button" (click)="openHistoryResult(item.id)">
+                    View Report
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </mat-card-content>
+      </mat-card>
+    </div>
+  </mat-tab>
+
+  <mat-tab label="Interview Prep">
+    <div class="tab-content">
+      <app-interview-prep-panel
+        [resumes]="resumes()"
+        [jobs]="jobs()"
+        [analysisHistory]="analysisHistory()"
+      />
+    </div>
+  </mat-tab>
+
+  <mat-tab label="Document Q&A">
+    <div class="tab-content">
+      <app-document-qa-panel />
+    </div>
+  </mat-tab>
+</mat-tab-group>

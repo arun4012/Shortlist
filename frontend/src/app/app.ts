@@ -45,7 +45,7 @@ export class App implements OnInit {
 
   protected readonly navigationItems: readonly NavigationItem[] = [
     { label: 'Dashboard', route: '/dashboard', disabled: false, icon: 'dashboard' },
-    { label: 'AI Career Analyzer', disabled: true, badge: 'Coming soon', icon: 'analyzer' },
+    { label: 'AI Career Analyzer', route: '/analyzer', disabled: false, icon: 'analyzer' },
     { label: 'Career AI Agent', disabled: true, badge: 'Coming soon', icon: 'agent' },
   ];
 
@@ -78,8 +78,14 @@ export class App implements OnInit {
     this.sidenavOpened.update((open) => !open);
   }
 
-  protected isDashboardActive(): boolean {
+  protected isNavItemActive(item: NavigationItem): boolean {
     const url = this.currentUrl();
-    return url === '/' || url.startsWith('/dashboard') || url.startsWith('/jobs');
+    if (item.route === '/dashboard') {
+      return url === '/' || url.startsWith('/dashboard') || url.startsWith('/jobs');
+    }
+    if (item.route) {
+      return url.startsWith(item.route);
+    }
+    return false;
   }
 }

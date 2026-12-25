@@ -182,8 +182,8 @@
           <ul class="item-list">
             @for (entry of currentStats.recent_ai_activity; track entry.id) {
               <li class="item-row">
-                <span class="item-title">{{ entry.analysis_type }}</span>
-                <span class="meta-date">{{ entry.created_at | date: 'medium' }}</span>
+                <a class="item-title item-link" routerLink="/analyzer">{{ entry.analysis_type }}</a>
+                <span class="meta-date">{{ normalizeUtcTimestamp(entry.created_at) | date: 'medium' }}</span>
               </li>
             }
           </ul>

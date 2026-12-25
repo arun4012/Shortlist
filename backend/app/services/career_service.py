@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.models.analyzer import AnalysisResult
 from app.models.job_application import (
     ALLOWED_STATUS_VALUES,
     ApplicationHistory,
@@ -15,6 +16,7 @@ from app.schemas.dashboard import (
     DashboardStatsResponse,
     FollowUpItem,
     FollowUpsResponse,
+    RecentAiActivityItem,
 )
 from app.schemas.job_application import JobApplicationCreate, JobApplicationUpdate
 
@@ -247,13 +249,32 @@ class CareerService:
             .all()
         )
 
+        recent_ai_rows = list(
+            self._db.execute(
+                select(AnalysisResult)
+                .order_by(AnalysisResult.created_at.desc(), AnalysisResult.id.desc())
+                .limit(recent_limit)
+            )
+            .scalars()
+            .all()
+        )
+        recent_ai_activity = [
+            RecentAiActivityItem(
+                id=row.id,
+                analysis_type=row.analysis_type,
+                job_application_id=row.job_application_id,
+                created_at=row.created_at,
+            )
+            for row in recent_ai_rows
+        ]
+
         return DashboardStatsResponse(
             total_applications=total,
             applications_by_status=counts_by_status,
             upcoming_interviews=upcoming_interviews,
             pending_follow_ups_count=pending_follow_ups_count,
             recently_added=recently_added,
-            recent_ai_activity=[],
+            recent_ai_activity=recent_ai_activity,
         )
 
     def get_follow_ups(self, *, now: Optional[datetime] = None) -> FollowUpsResponse:

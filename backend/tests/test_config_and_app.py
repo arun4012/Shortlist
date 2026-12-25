@@ -45,6 +45,24 @@ def test_relative_sqlite_url_resolves_under_backend_dir(monkeypatch, tmp_path: P
     assert settings.database_url == expected
 
 
+def test_build_settings_module2_defaults_and_hides_api_key_in_repr(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("UPLOAD_DIR", raising=False)
+    monkeypatch.delenv("CHROMA_DIR", raising=False)
+    monkeypatch.delenv("MAX_UPLOAD_SIZE_MB", raising=False)
+    monkeypatch.delenv("LLM_PROVIDER", raising=False)
+    monkeypatch.setenv("LLM_API_KEY", "dummy-secret-value-123")
+    monkeypatch.setenv("UPLOAD_DIR", "./data/custom_uploads")
+    monkeypatch.setenv("MAX_UPLOAD_SIZE_MB", "10")
+
+    settings = build_settings(env_file=tmp_path / "missing.env")
+
+    assert settings.upload_dir == str((BACKEND_DIR / "data" / "custom_uploads").resolve())
+    assert settings.max_upload_size_mb == 10
+    assert settings.llm_provider == "gemini"
+    assert settings.llm_api_key == "dummy-secret-value-123"
+    assert "dummy-secret-value-123" not in repr(settings)
+
+
 def test_create_app_uses_settings_display_name_and_openapi_prefix() -> None:
     settings = Settings(
         app_display_name="Demo Career Workspace",

@@ -27,20 +27,21 @@ describe('App shell', () => {
     );
   });
 
-  it('should render the three PRD navigation items with future modules disabled', () => {
+  it('should enable Dashboard and AI Career Analyzer and keep Agent disabled', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
 
-    const dashboardLink = compiled.querySelector('a.nav-link');
-    expect(dashboardLink?.textContent).toContain('Dashboard');
-    expect(dashboardLink?.getAttribute('href')).toBe('/dashboard');
+    const links = compiled.querySelectorAll('a.nav-link');
+    expect(links.length).toBe(2);
+    expect(links[0].textContent).toContain('Dashboard');
+    expect(links[0].getAttribute('href')).toBe('/dashboard');
+    expect(links[1].textContent).toContain('AI Career Analyzer');
+    expect(links[1].getAttribute('href')).toBe('/analyzer');
 
     const disabledItems = compiled.querySelectorAll('.nav-link-disabled');
-    expect(disabledItems.length).toBe(2);
-    expect(disabledItems[0].textContent).toContain('AI Career Analyzer');
+    expect(disabledItems.length).toBe(1);
+    expect(disabledItems[0].textContent).toContain('Career AI Agent');
     expect(disabledItems[0].textContent).toContain('Coming soon');
-    expect(disabledItems[1].textContent).toContain('Career AI Agent');
-    expect(disabledItems[1].textContent).toContain('Coming soon');
   });
 });

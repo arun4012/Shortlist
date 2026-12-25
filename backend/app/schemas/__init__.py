@@ -1,3 +1,15 @@
+from app.schemas.analyzer import (
+    AnalysisResultRead,
+    AnalysisResultSummary,
+    DocumentRead,
+    JobDescriptionAnalysisOutput,
+    JobDescriptionSourceInput,
+    MissingSkillItem,
+    ResumeMatchOutput,
+    ResumeMatchRequest,
+    ResumeRead,
+    SkillMatchItem,
+)
 from app.schemas.dashboard import (
     DashboardStatsResponse,
     FollowUpItem,
@@ -14,8 +26,11 @@ from app.schemas.job_application import (
 )
 
 __all__ = [
+    "AnalysisResultRead",
+    "AnalysisResultSummary",
     "ApplicationHistoryRead",
     "DashboardStatsResponse",
+    "DocumentRead",
     "FollowUpItem",
     "FollowUpsResponse",
     "JobApplicationCreate",
@@ -23,5 +38,12 @@ __all__ = [
     "JobApplicationListResponse",
     "JobApplicationRead",
     "JobApplicationUpdate",
+    "JobDescriptionAnalysisOutput",
+    "JobDescriptionSourceInput",
+    "MissingSkillItem",
     "RecentAiActivityItem",
+    "ResumeMatchOutput",
+    "ResumeMatchRequest",
+    "ResumeRead",
+    "SkillMatchItem",
 ]

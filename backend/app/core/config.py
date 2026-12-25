@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 import os
 from pathlib import Path
@@ -30,8 +30,23 @@ def _resolve_database_url(raw_url: str) -> str:
     return raw_url
 
 
+def _resolve_local_dir(raw_path: str) -> str:
+    candidate = Path(raw_path)
+    if not candidate.is_absolute():
+        return str((BACKEND_DIR / candidate).resolve())
+    return str(candidate.resolve())
+
+
 def _parse_origins(raw_origins: str) -> Tuple[str, ...]:
     return tuple(origin.strip() for origin in raw_origins.split(",") if origin.strip())
+
+
+def _parse_positive_int(raw_value: str, default: int) -> int:
+    try:
+        parsed = int(raw_value.strip())
+        return parsed if parsed > 0 else default
+    except (ValueError, AttributeError):
+        return default
 
 
 @dataclass(frozen=True)
@@ -43,6 +58,13 @@ class Settings:
     database_url: str
     cors_origins: Tuple[str, ...]
     environment: str
+    upload_dir: str = str((BACKEND_DIR / "data" / "uploads").resolve())
+    max_upload_size_mb: int = 5
+    chroma_dir: str = str((BACKEND_DIR / "data" / "chroma").resolve())
+    llm_provider: str = "gemini"
+    llm_api_key: str = field(default="", repr=False)
+    llm_model: str = "gemini-2.5-flash"
+    embedding_model: str = "all-MiniLM-L6-v2"
 
 
 def build_settings(env_file: Path = BACKEND_DIR / ".env") -> Settings:
@@ -52,12 +74,28 @@ def build_settings(env_file: Path = BACKEND_DIR / ".env") -> Settings:
     raw_api_prefix = os.getenv("API_PREFIX", "/api/v1").strip() or "/api/v1"
     if not raw_api_prefix.startswith("/"):
         raw_api_prefix = f"/{raw_api_prefix}"
+
+    default_upload_dir = str((BACKEND_DIR / "data" / "uploads").resolve())
+    raw_upload_dir = os.getenv("UPLOAD_DIR", default_upload_dir).strip() or default_upload_dir
+
+    default_chroma_dir = str((BACKEND_DIR / "data" / "chroma").resolve())
+    raw_chroma_dir = os.getenv("CHROMA_DIR", default_chroma_dir).strip() or default_chroma_dir
+
     return Settings(
         app_display_name=os.getenv("APP_DISPLAY_NAME", "CareerOS AI").strip() or "CareerOS AI",
         api_prefix=raw_api_prefix.rstrip("/"),
         database_url=_resolve_database_url(raw_db_url),
         cors_origins=_parse_origins(os.getenv("CORS_ORIGINS", "http://localhost:4200")),
         environment=os.getenv("ENVIRONMENT", "development").strip() or "development",
+        upload_dir=_resolve_local_dir(raw_upload_dir),
+        max_upload_size_mb=_parse_positive_int(os.getenv("MAX_UPLOAD_SIZE_MB", "5"), 5),
+        chroma_dir=_resolve_local_dir(raw_chroma_dir),
+        llm_provider=(os.getenv("LLM_PROVIDER", "gemini").strip() or "gemini").lower(),
+        llm_api_key=os.getenv("LLM_API_KEY", "").strip(),
+        llm_model=os.getenv("LLM_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash",
+        embedding_model=(
+            os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2").strip() or "all-MiniLM-L6-v2"
+        ),
     )
 
 
