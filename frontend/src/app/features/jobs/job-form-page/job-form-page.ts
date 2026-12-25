@@ -24,6 +24,9 @@ import {
 } from '../../../shared/confirm-dialog/confirm-dialog';
 import { FeedbackBanner } from '../../../shared/feedback-banner/feedback-banner';
 import {
+  MAX_DATE_YEAR,
+  MIN_DATE_YEAR,
+  dateYearRangeValidator,
   httpUrlValidator,
   nonBlankValidator,
   optionalEmailValidator,
@@ -62,6 +65,12 @@ export class JobFormPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly statuses = APPLICATION_STATUSES;
+  protected readonly minDateYear = MIN_DATE_YEAR;
+  protected readonly maxDateYear = MAX_DATE_YEAR;
+  protected readonly minDateValue = `${MIN_DATE_YEAR}-01-01`;
+  protected readonly maxDateValue = `${MAX_DATE_YEAR}-12-31`;
+  protected readonly minDateTimeValue = `${MIN_DATE_YEAR}-01-01T00:00`;
+  protected readonly maxDateTimeValue = `${MAX_DATE_YEAR}-12-31T23:59`;
   protected readonly isEditMode = signal(false);
   protected readonly jobId = signal<number | null>(null);
   protected readonly loading = signal(false);
@@ -80,9 +89,9 @@ export class JobFormPage implements OnInit {
     current_ctc: ['', [Validators.maxLength(100)]],
     expected_ctc: ['', [Validators.maxLength(100)]],
     offered_ctc: ['', [Validators.maxLength(100)]],
-    applied_on: [''],
-    interview_date: [''],
-    follow_up_date: [''],
+    applied_on: ['', [dateYearRangeValidator()]],
+    interview_date: ['', [dateYearRangeValidator()]],
+    follow_up_date: ['', [dateYearRangeValidator()]],
     recruiter_name: ['', [Validators.maxLength(200)]],
     recruiter_email: ['', [optionalEmailValidator(), Validators.maxLength(254)]],
     job_description: ['', [Validators.maxLength(50000)]],

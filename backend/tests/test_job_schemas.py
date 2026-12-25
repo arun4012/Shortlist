@@ -123,3 +123,35 @@ def test_detail_schema_includes_history_entries() -> None:
     )
     assert len(detail.history_entries) == 1
     assert detail.history_entries[0].new_status == ApplicationStatus.APPLIED
+
+
+def test_create_and_update_reject_out_of_range_years_but_read_allows_legacy() -> None:
+    with pytest.raises(ValidationError, match="applied_on year"):
+        JobApplicationCreate(
+            company="Example Corp",
+            job_title="Engineer",
+            applied_on=date(2723, 4, 23),
+        )
+
+    with pytest.raises(ValidationError, match="interview_date year"):
+        JobApplicationCreate(
+            company="Example Corp",
+            job_title="Engineer",
+            interview_date=datetime(9922, 3, 12, 10, 0),
+        )
+
+    with pytest.raises(ValidationError, match="follow_up_date year"):
+        JobApplicationUpdate(follow_up_date=date(1999, 12, 31))
+
+    now = datetime.now(timezone.utc)
+    legacy = JobApplicationDetailRead(
+        id=2,
+        company="Example Corp",
+        job_title="Engineer",
+        status=ApplicationStatus.SAVED,
+        applied_on=date(2723, 4, 23),
+        created_at=now,
+        updated_at=now,
+        history_entries=[],
+    )
+    assert legacy.applied_on == date(2723, 4, 23)

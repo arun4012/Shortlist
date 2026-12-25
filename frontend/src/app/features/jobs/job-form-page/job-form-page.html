@@ -117,17 +117,47 @@
       <mat-card-content class="form-grid-3">
         <mat-form-field appearance="outline">
           <mat-label>Applied date</mat-label>
-          <input matInput type="date" formControlName="applied_on" />
+          <input
+            matInput
+            type="date"
+            formControlName="applied_on"
+            [min]="minDateValue"
+            [max]="maxDateValue"
+            data-testid="field-applied-on"
+          />
+          @if (form.controls.applied_on.hasError('invalidDateYear')) {
+            <mat-error>Enter a year between {{ minDateYear }} and {{ maxDateYear }}.</mat-error>
+          }
         </mat-form-field>
 
         <mat-form-field appearance="outline">
           <mat-label>Interview date & time</mat-label>
-          <input matInput type="datetime-local" formControlName="interview_date" />
+          <input
+            matInput
+            type="datetime-local"
+            formControlName="interview_date"
+            [min]="minDateTimeValue"
+            [max]="maxDateTimeValue"
+            data-testid="field-interview-date"
+          />
+          @if (form.controls.interview_date.hasError('invalidDateYear')) {
+            <mat-error>Enter a year between {{ minDateYear }} and {{ maxDateYear }}.</mat-error>
+          }
         </mat-form-field>
 
         <mat-form-field appearance="outline">
           <mat-label>Follow-up date</mat-label>
-          <input matInput type="date" formControlName="follow_up_date" />
+          <input
+            matInput
+            type="date"
+            formControlName="follow_up_date"
+            [min]="minDateValue"
+            [max]="maxDateValue"
+            data-testid="field-follow-up-date"
+          />
+          @if (form.controls.follow_up_date.hasError('invalidDateYear')) {
+            <mat-error>Enter a year between {{ minDateYear }} and {{ maxDateYear }}.</mat-error>
+          }
         </mat-form-field>
 
         <mat-form-field appearance="outline">

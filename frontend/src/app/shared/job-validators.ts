@@ -2,6 +2,30 @@ import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+export const MIN_DATE_YEAR = 2000;
+export const MAX_DATE_YEAR = new Date().getFullYear() + 5;
+
+export function dateYearRangeValidator(
+  minYear = MIN_DATE_YEAR,
+  maxYear = MAX_DATE_YEAR,
+): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null => {
+    const value = control.value;
+    if (typeof value !== 'string' || !value.trim()) {
+      return null;
+    }
+    const match = /^(\d+)-\d{2}-\d{2}/.exec(value.trim());
+    if (!match) {
+      return { invalidDateYear: { minYear, maxYear } };
+    }
+    const year = Number(match[1]);
+    if (!Number.isInteger(year) || match[1].length !== 4 || year < minYear || year > maxYear) {
+      return { invalidDateYear: { minYear, maxYear } };
+    }
+    return null;
+  };
+}
+
 export function nonBlankValidator(): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
     const value = control.value;

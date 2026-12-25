@@ -8,6 +8,20 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.models.job_application import ApplicationStatus
 
 _EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+MIN_DATE_YEAR = 2000
+
+
+def _max_date_year() -> int:
+    return datetime.now(timezone.utc).year + 5
+
+
+def _validate_date_year(value: Optional[date], field_name: str) -> Optional[date]:
+    if value is None:
+        return None
+    max_year = _max_date_year()
+    if value.year < MIN_DATE_YEAR or value.year > max_year:
+        raise ValueError(f"{field_name} year must be between {MIN_DATE_YEAR} and {max_year}")
+    return value
 
 
 def _strip_optional_str(value: Optional[str]) -> Optional[str]:
@@ -99,6 +113,18 @@ class JobApplicationCreate(JobApplicationFields):
     job_title: str = Field(..., min_length=1, max_length=200)
     status: ApplicationStatus = ApplicationStatus.SAVED
 
+    @field_validator("applied_on", "follow_up_date")
+    @classmethod
+    def _check_create_date_years(cls, value: Optional[date], info) -> Optional[date]:
+        return _validate_date_year(value, info.field_name)
+
+    @field_validator("interview_date")
+    @classmethod
+    def _check_create_interview_year(cls, value: Optional[datetime]) -> Optional[datetime]:
+        if value is not None:
+            _validate_date_year(value.date(), "interview_date")
+        return value
+
     @field_validator("company", "job_title", mode="before")
     @classmethod
     def _require_non_blank(cls, value: str) -> str:
@@ -114,6 +140,18 @@ class JobApplicationUpdate(JobApplicationFields):
     company: Optional[str] = Field(default=None, min_length=1, max_length=200)
     job_title: Optional[str] = Field(default=None, min_length=1, max_length=200)
     status: Optional[ApplicationStatus] = None
+
+    @field_validator("applied_on", "follow_up_date")
+    @classmethod
+    def _check_update_date_years(cls, value: Optional[date], info) -> Optional[date]:
+        return _validate_date_year(value, info.field_name)
+
+    @field_validator("interview_date")
+    @classmethod
+    def _check_update_interview_year(cls, value: Optional[datetime]) -> Optional[datetime]:
+        if value is not None:
+            _validate_date_year(value.date(), "interview_date")
+        return value
 
     @field_validator("company", "job_title", mode="before")
     @classmethod

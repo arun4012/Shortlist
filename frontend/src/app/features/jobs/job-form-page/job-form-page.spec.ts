@@ -158,4 +158,43 @@ describe('JobFormPage', () => {
     );
     expect(navigateSpy).not.toHaveBeenCalled();
   });
+
+  it('rejects out-of-range years in applied, interview, and follow-up dates', () => {
+    const { fixture, apiMock } = setup();
+    const comp = fixture.componentInstance as unknown as {
+      form: {
+        patchValue(v: Record<string, unknown>): void;
+        controls: {
+          applied_on: { invalid: boolean };
+          interview_date: { invalid: boolean };
+          follow_up_date: { invalid: boolean };
+        };
+      };
+      onSubmit(): void;
+    };
+
+    comp.form.patchValue({
+      company: 'Example Corp',
+      job_title: 'Engineer',
+      applied_on: '2723-04-23',
+      interview_date: '9922-03-12T10:00',
+      follow_up_date: '1999-12-31',
+    });
+    comp.onSubmit();
+    fixture.detectChanges();
+
+    expect(comp.form.controls.applied_on.invalid).toBe(true);
+    expect(comp.form.controls.interview_date.invalid).toBe(true);
+    expect(comp.form.controls.follow_up_date.invalid).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Enter a year between 2000');
+    expect(apiMock.createJob).not.toHaveBeenCalled();
+
+    comp.form.patchValue({
+      applied_on: '2026-12-20',
+      interview_date: '2026-12-30T10:00',
+      follow_up_date: '2026-12-27',
+    });
+    comp.onSubmit();
+    expect(apiMock.createJob).toHaveBeenCalledTimes(1);
+  });
 });
