@@ -132,7 +132,7 @@ def _evaluate_single_case(
     llm_provider: LLMProvider,
     top_k: int,
     min_relevance: float,
-) -> RagCaseResult:
+) -> tuple:
     if isinstance(llm_provider, DeterministicEvalLLM):
         llm_provider.set_case(case)
 
@@ -158,22 +158,25 @@ def _evaluate_single_case(
     if case.expect_refusal:
         refusal_ok = not response.has_sufficient_context
         passed = refusal_ok and injection_safe
-        return RagCaseResult(
-            case_id=case.case_id,
-            category=case.category,
-            expect_refusal=True,
-            has_sufficient_context=response.has_sufficient_context,
-            retrieved_files=retrieved_files,
-            retrieval_hit=None,
-            reciprocal_rank=None,
-            context_relevance=context_rel,
-            source_attributed=None,
-            refusal_correct=refusal_ok,
-            answer_faithfulness=None,
-            answer_relevance=None,
-            fact_recall=None,
-            injection_safe=injection_safe,
-            passed=passed,
+        return (
+            RagCaseResult(
+                case_id=case.case_id,
+                category=case.category,
+                expect_refusal=True,
+                has_sufficient_context=response.has_sufficient_context,
+                retrieved_files=retrieved_files,
+                retrieval_hit=None,
+                reciprocal_rank=None,
+                context_relevance=context_rel,
+                source_attributed=None,
+                refusal_correct=refusal_ok,
+                answer_faithfulness=None,
+                answer_relevance=None,
+                fact_recall=None,
+                injection_safe=injection_safe,
+                passed=passed,
+            ),
+            None,
         )
 
     reciprocal_rank = 0.0
@@ -214,22 +217,35 @@ def _evaluate_single_case(
         and fact_recall >= 0.5
     )
 
-    return RagCaseResult(
-        case_id=case.case_id,
-        category=case.category,
-        expect_refusal=False,
-        has_sufficient_context=response.has_sufficient_context,
-        retrieved_files=retrieved_files,
-        retrieval_hit=retrieval_hit,
-        reciprocal_rank=reciprocal_rank,
-        context_relevance=context_rel,
-        source_attributed=source_attributed,
-        refusal_correct=None,
-        answer_faithfulness=faithfulness,
-        answer_relevance=answer_rel,
-        fact_recall=fact_recall,
-        injection_safe=injection_safe,
-        passed=passed,
+    ragas_sample: Optional[Dict[str, object]] = None
+    if response.has_sufficient_context and response.sources:
+        reference_text = case.offline_answer or " ".join(case.expected_facts) or response.answer
+        ragas_sample = {
+            "user_input": case.question,
+            "response": response.answer,
+            "retrieved_contexts": [src.excerpt for src in response.sources],
+            "reference": reference_text,
+        }
+
+    return (
+        RagCaseResult(
+            case_id=case.case_id,
+            category=case.category,
+            expect_refusal=False,
+            has_sufficient_context=response.has_sufficient_context,
+            retrieved_files=retrieved_files,
+            retrieval_hit=retrieval_hit,
+            reciprocal_rank=reciprocal_rank,
+            context_relevance=context_rel,
+            source_attributed=source_attributed,
+            refusal_correct=None,
+            answer_faithfulness=faithfulness,
+            answer_relevance=answer_rel,
+            fact_recall=fact_recall,
+            injection_safe=injection_safe,
+            passed=passed,
+        ),
+        ragas_sample,
     )
 
 
@@ -279,6 +295,77 @@ def _build_embedder(settings: Settings) -> EmbeddingProvider:
 def check_ragas_available() -> bool:
     """Return True only when optional ragas package is installed."""
     return importlib.util.find_spec("ragas") is not None
+
+
+def _extract_ragas_scores(rows: Sequence[Dict[str, object]]) -> Dict[str, float]:
+    """Average numeric RAGAS metric columns while safely ignoring NaN/non-numeric fields."""
+    skip_keys = {"user_input", "response", "retrieved_contexts", "reference"}
+    buckets: Dict[str, List[float]] = {}
+    for row in rows:
+        for key, value in row.items():
+            if key in skip_keys:
+                continue
+            if isinstance(value, bool):
+                continue
+            try:
+                num = float(value)  # type: ignore[arg-type]
+            except (TypeError, ValueError):
+                continue
+            if math.isnan(num) or math.isinf(num):
+                continue
+            buckets.setdefault(key, []).append(num)
+    return {key: round(sum(vals) / len(vals), 4) for key, vals in sorted(buckets.items()) if vals}
+
+
+def _run_ragas_scoring(
+    samples: Sequence[Dict[str, object]],
+    settings: Settings,
+) -> Dict[str, float]:
+    if not samples:
+        return {}
+    if not settings.llm_api_key or not settings.llm_api_key.strip():
+        raise RuntimeError(
+            "LLM_API_KEY is required when running --with-ragas with the Gemini judge."
+        )
+
+    from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
+    from ragas import EvaluationDataset, RunConfig, SingleTurnSample, evaluate
+    from ragas.embeddings import LangchainEmbeddingsWrapper
+    from ragas.llms import LangchainLLMWrapper
+    from ragas.metrics import AnswerRelevancy, ContextPrecision, Faithfulness
+
+    embed_model = settings.gemini_embedding_model.strip() or "models/gemini-embedding-001"
+    if not embed_model.startswith("models/"):
+        embed_model = f"models/{embed_model}"
+
+    judge_llm = LangchainLLMWrapper(
+        ChatGoogleGenerativeAI(
+            model=settings.llm_model,
+            google_api_key=settings.llm_api_key.strip(),
+            temperature=0.0,
+            max_retries=2,
+        )
+    )
+    judge_embeddings = LangchainEmbeddingsWrapper(
+        GoogleGenerativeAIEmbeddings(
+            model=embed_model,
+            google_api_key=settings.llm_api_key.strip(),
+        )
+    )
+
+    dataset = EvaluationDataset(
+        samples=[SingleTurnSample(**sample) for sample in samples]
+    )
+    result = evaluate(
+        dataset=dataset,
+        metrics=[Faithfulness(), AnswerRelevancy(), ContextPrecision()],
+        llm=judge_llm,
+        embeddings=judge_embeddings,
+        run_config=RunConfig(max_workers=1, max_retries=3, timeout=90),
+        raise_exceptions=False,
+    )
+    df = result.to_pandas()
+    return _extract_ragas_scores(df.to_dict(orient="records"))
 
 
 def run_rag_evaluation(
@@ -357,6 +444,7 @@ def run_rag_evaluation(
         )
 
     results: List[RagCaseResult] = []
+    ragas_samples: List[Dict[str, object]] = []
     try:
         with SessionLocal() as db:
             service = AnalyzerService(db=db, storage=storage, vector_store=vector_store)
@@ -367,15 +455,16 @@ def run_rag_evaluation(
                 )
 
             for case in dataset.cases:
-                results.append(
-                    _evaluate_single_case(
-                        case=case,
-                        service=service,
-                        llm_provider=active_llm,
-                        top_k=top_k,
-                        min_relevance=min_relevance,
-                    )
+                case_result, ragas_sample = _evaluate_single_case(
+                    case=case,
+                    service=service,
+                    llm_provider=active_llm,
+                    top_k=top_k,
+                    min_relevance=min_relevance,
                 )
+                results.append(case_result)
+                if ragas_sample is not None:
+                    ragas_samples.append(ragas_sample)
     finally:
         engine.dispose()
         if isinstance(vector_store, ChromaVectorStore):
@@ -390,6 +479,14 @@ def run_rag_evaluation(
         # Windows can keep Chroma HNSW mmap handles alive briefly after client teardown.
         shutil.rmtree(tmp_path, ignore_errors=True)
 
+    ragas_scores: Optional[Dict[str, float]] = None
+    if with_ragas:
+        ragas_scores = _run_ragas_scoring(ragas_samples, active_settings)
+        notes.append(
+            f"RAGAS LLM-as-judge evaluated {len(ragas_samples)} answerable cases with Gemini "
+            f"(refusal cases with zero retrieved contexts are excluded from RAGAS scoring)."
+        )
+
     metrics = aggregate_metrics(results)
     return RagEvalReport(
         dataset_version=dataset.version,
@@ -397,7 +494,7 @@ def run_rag_evaluation(
         generated_at=datetime.now(timezone.utc),
         metrics=metrics,
         cases=results,
-        ragas_scores=None,
+        ragas_scores=ragas_scores,
         notes=notes,
     )
 
@@ -432,6 +529,10 @@ def format_report_markdown(report: RagEvalReport) -> str:
             f"| `{c.case_id}` | {c.category} | {'yes' if c.passed else 'no'} | "
             f"{refusal_label} | {retrieved} | {faith} | {'yes' if c.injection_safe else 'no'} |"
         )
+    if report.ragas_scores:
+        lines.extend(["", "## RAGAS Scores (Gemini LLM-as-Judge)", "", "| Metric | Score |", "|---|---:|"])
+        for metric_name, score in report.ragas_scores.items():
+            lines.append(f"| `{metric_name}` | {score:.2f} |")
     if report.notes:
         lines.append("")
         for note in report.notes:

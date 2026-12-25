@@ -167,9 +167,13 @@ cd d:\CareerOS\backend
 
 # Live end-to-end evaluation (requires LLM_API_KEY in backend/.env)
 .\.venv\Scripts\python.exe scripts/run_rag_eval.py --mode live --format json --output data/rag_eval_report.json
+
+# Optional RAGAS LLM-as-judge evaluation (install backend/requirements-eval.txt locally first)
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements-eval.txt
+.\.venv\Scripts\python.exe scripts/run_rag_eval.py --mode live --with-ragas --format markdown --output data/rag_eval_ragas_report.md
 ```
 
-*(Built-in `answer_faithfulness` and `answer_relevance` use deterministic lexical/TF-IDF grounding proxies so evaluation runs offline on modest hardware. Optional `--with-ragas` is supported when `ragas` is installed in a separate eval environment; PyPI supports Python `>=3.9`, not installed by default.)*
+*(Built-in `answer_faithfulness` and `answer_relevance` use deterministic lexical/TF-IDF grounding proxies so evaluation runs offline on modest hardware. Optional `ragas==0.2.15` lives strictly in `backend/requirements-eval.txt` — never installed on Render Free or CI — and scores `faithfulness`, `answer_relevancy`, and `context_precision` using your existing Gemini key with no OpenAI key required.)*
 
 ## MCP Tool Server (Stdio, Zero New Dependencies)
 
@@ -194,7 +198,6 @@ cd d:\CareerOS\backend
 ## Deferred Post-MVP Items
 
 - Live Google Gemini API (`gemini-3.5-flash-lite`) & local `all-MiniLM-L6-v2` + ChromaDB smoke tests have passed (requires your own `LLM_API_KEY` in `backend/.env` for live AI calls).
-- Optional `ragas` LLM-as-judge adapter install (requires approving a pinned `ragas` version).
 - Optional `langfuse<5` SDK install for live Langfuse cloud delivery (privacy-safe metadata tracing & structured JSON logs are active in `backend/app/core/observability.py`).
 - Optional migration to the official Python `mcp` SDK if upgrading backend runtime from Python 3.9 to 3.11+.
 - Docker packaging (deferred — current deployment runs cleanly on Vercel + Render Free + Neon PostgreSQL, and CI runs in `.github/workflows/ci.yml`).

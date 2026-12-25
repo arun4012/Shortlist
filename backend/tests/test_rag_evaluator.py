@@ -91,3 +91,59 @@ def test_with_ragas_fails_clearly_when_optional_package_missing() -> None:
     dataset = load_eval_dataset(DEFAULT_DATASET_PATH)
     with pytest.raises(RuntimeError, match="ragas"):
         run_rag_evaluation(dataset=dataset, mode="offline", with_ragas=True)
+
+
+def test_extract_ragas_scores_averages_numeric_metrics_and_skips_nan() -> None:
+    from app.services.rag_evaluator import _extract_ragas_scores
+
+    rows = [
+        {
+            "user_input": "q1",
+            "response": "a1",
+            "retrieved_contexts": ["c1"],
+            "reference": "r1",
+            "faithfulness": 0.8,
+            "answer_relevancy": 0.9,
+            "context_precision": float("nan"),
+        },
+        {
+            "user_input": "q2",
+            "response": "a2",
+            "retrieved_contexts": ["c2"],
+            "reference": "r2",
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.7,
+            "context_precision": 0.85,
+        },
+    ]
+
+    scores = _extract_ragas_scores(rows)
+    assert scores == {
+        "answer_relevancy": 0.8,
+        "context_precision": 0.85,
+        "faithfulness": 0.9,
+    }
+
+
+def test_with_ragas_requires_api_key_when_installed() -> None:
+    from app.core.config import Settings
+
+    if not check_ragas_available():
+        pytest.skip("Optional ragas package is not installed.")
+
+    dataset = load_eval_dataset(DEFAULT_DATASET_PATH)
+    no_key_settings = Settings(
+        app_display_name="Shortlist",
+        api_prefix="/api/v1",
+        database_url="sqlite:///:memory:",
+        cors_origins=(),
+        environment="test",
+        llm_api_key="",
+    )
+    with pytest.raises(RuntimeError, match="LLM_API_KEY"):
+        run_rag_evaluation(
+            dataset=dataset,
+            mode="offline",
+            settings=no_key_settings,
+            with_ragas=True,
+        )
