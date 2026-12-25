@@ -23,6 +23,9 @@ def _load_env_file(env_path: Path) -> None:
 
 
 def _resolve_database_url(raw_url: str) -> str:
+    if raw_url.startswith("postgres://"):
+        # SQLAlchemy 2.0 expects the canonical postgresql:// scheme.
+        return "postgresql://" + raw_url[len("postgres://"):]
     if raw_url.startswith("sqlite:///./"):
         relative = raw_url[len("sqlite:///./"):]
         absolute = (BACKEND_DIR / relative).resolve()
@@ -49,6 +52,17 @@ def _parse_positive_int(raw_value: str, default: int) -> int:
         return default
 
 
+def _parse_bool(raw_value: str, default: bool = False) -> bool:
+    if raw_value is None:
+        return default
+    lowered = raw_value.strip().lower()
+    if lowered in ("1", "true", "yes", "on"):
+        return True
+    if lowered in ("0", "false", "no", "off"):
+        return False
+    return default
+
+
 @dataclass(frozen=True)
 class Settings:
     """Application settings. Display name is intentionally kept in this single place."""
@@ -68,6 +82,11 @@ class Settings:
     embedding_model: str = "all-MiniLM-L6-v2"
     gemini_embedding_model: str = "models/gemini-embedding-001"
     agent_max_retries: int = 2
+    auth_enabled: bool = False
+    auth_username: str = "admin"
+    auth_password_hash: str = field(default="", repr=False)
+    auth_secret_key: str = field(default="", repr=False)
+    auth_token_ttl_hours: int = 24
 
 
 def build_settings(env_file: Path = BACKEND_DIR / ".env") -> Settings:
@@ -107,6 +126,11 @@ def build_settings(env_file: Path = BACKEND_DIR / ".env") -> Settings:
             or "models/gemini-embedding-001"
         ),
         agent_max_retries=_parse_positive_int(os.getenv("AGENT_MAX_RETRIES", "2"), 2),
+        auth_enabled=_parse_bool(os.getenv("AUTH_ENABLED", "false"), False),
+        auth_username=os.getenv("AUTH_USERNAME", "admin").strip() or "admin",
+        auth_password_hash=os.getenv("AUTH_PASSWORD_HASH", "").strip(),
+        auth_secret_key=os.getenv("AUTH_SECRET_KEY", "").strip(),
+        auth_token_ttl_hours=_parse_positive_int(os.getenv("AUTH_TOKEN_TTL_HOURS", "24"), 24),
     )
 
 

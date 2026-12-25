@@ -55,6 +55,11 @@ Copy-Item .env.example .env
 | `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | Lightweight CPU Sentence Transformers model (used when `EMBEDDING_PROVIDER=local`) |
 | `GEMINI_EMBEDDING_MODEL` | `models/gemini-embedding-001` | Gemini embedding model (used when `EMBEDDING_PROVIDER=gemini`) |
 | `AGENT_MAX_RETRIES` | `2` | Bounded retry limit for retryable steps in the LangGraph preparation workflow |
+| `AUTH_ENABLED` | `false` | Enable single-user authentication (`true` in public/cloud deployments) |
+| `AUTH_USERNAME` | `admin` | Username when `AUTH_ENABLED=true` |
+| `AUTH_PASSWORD_HASH` | *(empty)* | Bcrypt hash generated via `python -m app.core.auth` |
+| `AUTH_SECRET_KEY` | *(empty)* | HMAC-SHA256 signing secret generated via `python -m app.core.auth` |
+| `AUTH_TOKEN_TTL_HOURS` | `24` | Bearer token expiration window in hours |
 
 ### Backend Tests
 

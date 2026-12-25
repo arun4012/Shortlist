@@ -21,7 +21,14 @@ def create_db_engine(database_url: str) -> Engine:
     _ensure_sqlite_parent_dir(database_url)
     is_sqlite = database_url.startswith("sqlite")
     connect_args: dict[str, Any] = {"check_same_thread": False} if is_sqlite else {}
-    db_engine = create_engine(database_url, connect_args=connect_args, future=True)
+    engine_kwargs: dict[str, Any] = {
+        "connect_args": connect_args,
+        "future": True,
+    }
+    if not is_sqlite:
+        # Handle idle connection drops cleanly on serverless Postgres (e.g. Neon/Supabase).
+        engine_kwargs["pool_pre_ping"] = True
+    db_engine = create_engine(database_url, **engine_kwargs)
 
     if is_sqlite:
         @event.listens_for(db_engine, "connect")

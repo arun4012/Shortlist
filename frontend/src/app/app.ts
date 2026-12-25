@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatListModule } from '@angular/material/list';
@@ -9,6 +9,7 @@ import { Title } from '@angular/platform-browser';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 
+import { AuthService } from './core/auth/auth.service';
 import { APP_SETTINGS } from './core/config/app-settings';
 
 interface NavigationItem {
@@ -37,11 +38,16 @@ export class App implements OnInit {
   private readonly breakpointObserver = inject(BreakpointObserver);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly auth = inject(AuthService);
 
   protected readonly appDisplayName = APP_SETTINGS.displayName;
   protected readonly isMobile = signal(false);
   protected readonly sidenavOpened = signal(true);
   protected readonly currentUrl = signal('/dashboard');
+  protected readonly isLoginRoute = computed(() => this.currentUrl().startsWith('/login'));
+  protected readonly showSignOut = computed(
+    () => this.auth.authEnabled() && this.auth.authenticated(),
+  );
 
   protected readonly navigationItems: readonly NavigationItem[] = [
     { label: 'Dashboard', route: '/dashboard', disabled: false, icon: 'dashboard' },
@@ -76,6 +82,12 @@ export class App implements OnInit {
 
   protected toggleSidenav(): void {
     this.sidenavOpened.update((open) => !open);
+  }
+
+  protected signOut(): void {
+    this.auth.logout().subscribe(() => {
+      void this.router.navigate(['/login']);
+    });
   }
 
   protected isNavItemActive(item: NavigationItem): boolean {

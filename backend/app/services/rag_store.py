@@ -110,6 +110,10 @@ class VectorStore(ABC):
     def delete_document_chunks(self, document_id: int) -> None:
         """Delete all stored vectors associated with the given document ID."""
 
+    def count(self) -> int:
+        """Return total indexed chunk count, or -1 if unsupported by a store double."""
+        return -1
+
     @abstractmethod
     def search(self, *, query: str, top_k: int = 4) -> List[RetrievedChunk]:
         """Retrieve the top_k most relevant chunks ordered by descending relevance."""
@@ -173,6 +177,9 @@ class ChromaVectorStore(VectorStore):
     def delete_document_chunks(self, document_id: int) -> None:
         collection = self._get_collection()
         collection.delete(where={"document_id": document_id})
+
+    def count(self) -> int:
+        return int(self._get_collection().count())
 
     def search(self, *, query: str, top_k: int = 4) -> List[RetrievedChunk]:
         collection = self._get_collection()
@@ -254,3 +261,28 @@ def build_vector_store(settings: Optional[Settings] = None) -> VectorStore:
         active.embedding_model,
         "",
     )
+
+
+def reindex_missing_documents(db: object, vector_store: VectorStore) -> int:
+    """Re-index documents from DB when vector storage is empty (e.g. after ephemeral disk reset)."""
+    if vector_store.count() != 0:
+        return 0
+    from sqlalchemy import select
+
+    from app.models.analyzer import Document
+    from app.services.text_chunker import chunk_text
+
+    rows = list(db.execute(select(Document).order_by(Document.id.asc())).scalars().all())  # type: ignore[attr-defined]
+    reindexed = 0
+    for doc in rows:
+        chunks = chunk_text(doc.extracted_text)
+        if not chunks:
+            continue
+        vector_store.upsert_document_chunks(
+            document_id=doc.id,
+            file_name=doc.file_name,
+            file_type=doc.file_type,
+            chunks=chunks,
+        )
+        reindexed += 1
+    return reindexed

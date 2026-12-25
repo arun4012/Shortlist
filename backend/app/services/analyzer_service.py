@@ -223,6 +223,9 @@ class AnalyzerService:
                 sources=[],
             )
 
+        from app.services.rag_store import reindex_missing_documents
+
+        reindex_missing_documents(self._db, self._vector_store)
         candidates = self._vector_store.search(query=question, top_k=top_k)
         relevant = [chunk for chunk in candidates if chunk.relevance_score >= min_relevance]
         if not relevant:

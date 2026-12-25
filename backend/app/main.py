@@ -1,10 +1,11 @@
-from typing import Optional
+from typing import Dict, Optional
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.agent import router as agent_router
 from app.api.v1.analyzer import router as analyzer_router
+from app.api.v1.auth import require_auth, router as auth_router
 from app.api.v1.dashboard import router as dashboard_router
 from app.api.v1.jobs import router as jobs_router
 from app.core.config import Settings, get_settings
@@ -27,10 +28,32 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             allow_headers=["*"],
         )
 
-    application.include_router(jobs_router, prefix=active_settings.api_prefix)
-    application.include_router(dashboard_router, prefix=active_settings.api_prefix)
-    application.include_router(analyzer_router, prefix=active_settings.api_prefix)
-    application.include_router(agent_router, prefix=active_settings.api_prefix)
+    @application.get(f"{active_settings.api_prefix}/health", tags=["health"])
+    def health_check() -> Dict[str, str]:
+        return {"status": "ok"}
+
+    application.include_router(auth_router, prefix=active_settings.api_prefix)
+    protected = [Depends(require_auth)]
+    application.include_router(
+        jobs_router,
+        prefix=active_settings.api_prefix,
+        dependencies=protected,
+    )
+    application.include_router(
+        dashboard_router,
+        prefix=active_settings.api_prefix,
+        dependencies=protected,
+    )
+    application.include_router(
+        analyzer_router,
+        prefix=active_settings.api_prefix,
+        dependencies=protected,
+    )
+    application.include_router(
+        agent_router,
+        prefix=active_settings.api_prefix,
+        dependencies=protected,
+    )
     return application
 
 

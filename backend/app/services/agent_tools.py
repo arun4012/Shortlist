@@ -166,6 +166,9 @@ class CareerAgentTools:
     ) -> List[Dict[str, Any]]:
         if self._vector_store is None or not query.strip():
             return []
+        from app.services.rag_store import reindex_missing_documents
+
+        reindex_missing_documents(self._db, self._vector_store)
         safe_k = min(max(int(top_k), 1), 10)
         chunks = self._vector_store.search(query=query.strip(), top_k=safe_k)
         return [

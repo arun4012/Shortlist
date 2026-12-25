@@ -7,35 +7,43 @@ This guide covers **two deployment options**:
 
 ---
 
-## Option A: Vercel + Render Free (~5 Minutes)
+## Option A: Vercel + Render Free + Neon PostgreSQL (~5 Minutes)
 
-> [!WARNING]
-> Render's free tier has **no persistent disk** (SQLite/uploads/ChromaDB reset on restart/redeploy), **sleeps after 15 minutes idle** (~30–60s wake-up), and this MVP has **no login screen yet**. Use **dummy data only** on this deployment.
+> [!TIP]
+> With **single-user authentication** (`AUTH_ENABLED=true`) and **free Neon PostgreSQL** (`DATABASE_URL`), your job applications, history, analysis reports, interview sessions, conversations, workflows, tasks, and extracted resume/document text **stay protected and persist across Render restarts**.
+> Raw uploaded PDF/DOCX bytes on disk still reset on Render Free, while ChromaDB vectors **auto-rebuild from PostgreSQL** on first RAG search.
 
-### 1. Deploy the Backend on Render (uses [`render.yaml`](../render.yaml))
-1. Sign in at https://render.com with your GitHub account.
-2. Click **New + → Blueprint**, select your **`CareerOS`** repo, and click **Apply**.
-3. Render reads `render.yaml` and creates **`careeros-api`** on the **Free** plan using `backend/requirements-cloud.txt` + `EMBEDDING_PROVIDER=gemini` (fits cleanly under 512 MB RAM without PyTorch).
-4. When prompted for secrets/env vars:
-   - **`LLM_API_KEY`:** Paste your Google AI Studio Gemini key.
-   - **`CORS_ORIGINS`:** Temporarily enter `https://placeholder.vercel.app` (you'll update this right after step 2).
-5. Wait for the build to finish and copy your backend URL (e.g., `https://careeros-api.onrender.com`).
+### 1. Create a Free PostgreSQL Database (Neon)
+1. Sign in at https://neon.tech and create a free project (pick a region close to your Render service).
+2. Copy the **Connection String** (looks like `postgresql://user:pass@ep-xxx.neon.tech/neondb?sslmode=require`).
 
-### 2. Deploy the Frontend on Vercel (uses [`frontend/vercel.json`](../frontend/vercel.json))
+### 2. Generate Your Auth Hash & Secret Key Locally (Never Commit These)
+In PowerShell:
+```powershell
+Set-Location d:\CareerOS\backend
+.\.venv\Scripts\python.exe -m app.core.auth
+```
+It prompts silently for a password and prints two lines: `AUTH_PASSWORD_HASH=...` and `AUTH_SECRET_KEY=...`.
+
+### 3. Configure the Backend on Render (uses [`render.yaml`](../render.yaml))
+1. Open **Render -> `careeros-api` -> Environment** (or **New + -> Blueprint** if creating fresh).
+2. Set these environment variables:
+   - **`DATABASE_URL`:** your Neon PostgreSQL connection string (`postgres://` and `postgresql://` both work)
+   - **`LLM_API_KEY`:** your Google AI Studio Gemini key
+   - **`CORS_ORIGINS`:** `https://<your-vercel-app>.vercel.app` *(exact URL, no trailing slash)*
+   - **`AUTH_ENABLED`:** `true`
+   - **`AUTH_USERNAME`:** `admin` *(or your preferred username)*
+   - **`AUTH_PASSWORD_HASH`:** paste the `$2b$...` hash from step 2
+   - **`AUTH_SECRET_KEY`:** paste the secret key from step 2
+3. Save Changes — Render runs `alembic upgrade head` against PostgreSQL automatically and health-checks `/api/v1/health`.
+
+### 4. Deploy the Frontend on Vercel (uses [`frontend/vercel.json`](../frontend/vercel.json))
 1. Sign in at https://vercel.com with your GitHub account.
-2. Click **Add New → Project** → import **`CareerOS`**.
+2. Click **Add New -> Project** -> import **`CareerOS`**.
 3. Set **Root Directory** to **`frontend`**.
 4. Under **Environment Variables**, add:
    - **`API_BASE_URL`** = `https://<your-render-app>.onrender.com/api/v1`
-5. Click **Deploy** and copy your live frontend URL (e.g., `https://careeros-xxx.vercel.app`).
-
-### 3. Connect CORS on Render
-1. Go back to **Render → `careeros-api` → Environment**.
-2. Set **`CORS_ORIGINS`** = `https://<your-vercel-app>.vercel.app` *(no trailing slash)*.
-3. Save (Render auto-redeploys).
-
-Open your Vercel URL and test Dashboard, Analyzer, Document Q&A (now powered by Gemini embeddings!), and Agent!
-
+5. Click **Deploy** and open your Vercel URL — you'll be redirected to `/login` to sign in!
 ---
 
 ## Option B: Oracle Cloud Always Free VPS

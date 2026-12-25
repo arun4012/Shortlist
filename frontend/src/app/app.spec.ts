@@ -38,5 +38,21 @@ describe('App shell', () => {
     expect(links[1].getAttribute('href')).toBe('/analyzer');
     expect(links[2].getAttribute('href')).toBe('/agent');
     expect(compiled.querySelectorAll('.nav-link-disabled').length).toBe(0);
+    expect(compiled.querySelector('[data-testid="signout-btn"]')).toBeNull();
+  });
+
+  it('shows Sign out button when auth is enabled and user is authenticated', () => {
+    const fixture = TestBed.createComponent(App);
+    const component = fixture.componentInstance as unknown as {
+      auth: { authEnabled: { set: (v: boolean) => void }; authenticated: { set: (v: boolean) => void } };
+    };
+    component.auth.authEnabled.set(true);
+    component.auth.authenticated.set(true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('[data-testid="signout-btn"]')?.textContent?.trim()).toBe(
+      'Sign out',
+    );
   });
 });
