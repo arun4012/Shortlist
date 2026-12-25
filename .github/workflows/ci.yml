@@ -17,9 +17,6 @@ jobs:
       run:
         working-directory: backend
     env:
-      DATABASE_URL: sqlite:///${{ runner.temp }}/ci_app.db
-      UPLOAD_DIR: ${{ runner.temp }}/ci_uploads
-      CHROMA_DIR: ${{ runner.temp }}/ci_chroma
       LLM_API_KEY: ""
     steps:
       - name: Checkout repository
@@ -39,9 +36,17 @@ jobs:
           python -m pip install -r requirements-dev.txt
 
       - name: Run database migrations
+        env:
+          DATABASE_URL: sqlite:///${{ runner.temp }}/ci_app.db
+          UPLOAD_DIR: ${{ runner.temp }}/ci_uploads
+          CHROMA_DIR: ${{ runner.temp }}/ci_chroma
         run: alembic upgrade head
 
       - name: Run backend tests
+        env:
+          DATABASE_URL: sqlite:///${{ runner.temp }}/ci_app.db
+          UPLOAD_DIR: ${{ runner.temp }}/ci_uploads
+          CHROMA_DIR: ${{ runner.temp }}/ci_chroma
         run: pytest -q
 
   frontend:
