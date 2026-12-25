@@ -20,6 +20,7 @@ from app.schemas.analyzer import (
     ResumeMatchRequest,
     ResumeRead,
 )
+from app.schemas.evals import RelevanceScoreResult
 from app.services.analyzer_service import AnalyzerService
 from app.services.document_parser import DocumentParsingError
 from app.services.file_storage import FileStorageError, LocalFileStorage
@@ -177,6 +178,25 @@ def delete_document(
             detail="Document not found",
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/relevance-score", response_model=RelevanceScoreResult)
+def score_resume_relevance(
+    payload: ResumeMatchRequest,
+    service: AnalyzerService = Depends(get_analyzer_service),
+) -> RelevanceScoreResult:
+    try:
+        return service.score_relevance(
+            resume_id=payload.resume_id,
+            job_application_id=payload.job_application_id,
+            pasted_job_description=payload.job_description,
+        )
+    except AnalyzerInputError as exc:
+        message = str(exc)
+        status_code = (
+            status.HTTP_404_NOT_FOUND if "not found" in message.lower() else status.HTTP_400_BAD_REQUEST
+        )
+        raise HTTPException(status_code=status_code, detail=message) from exc
 
 
 @router.post(

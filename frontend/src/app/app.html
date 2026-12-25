@@ -13,6 +13,7 @@
       class="app-sidenav"
       [mode]="isMobile() ? 'over' : 'side'"
       [opened]="sidenavOpened()"
+      [fixedInViewport]="true"
       (openedChange)="sidenavOpened.set($event)"
     >
       <div class="sidenav-inner">

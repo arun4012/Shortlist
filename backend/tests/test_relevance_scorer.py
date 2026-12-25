@@ -1,5 +1,18 @@
-import pytest
+from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+import pytest
+from sqlalchemy.orm import sessionmaker
+
+from app.api.v1.analyzer import get_file_storage
+from app.core.config import BACKEND_DIR, Settings
+from app.db.session import create_db_engine, get_db
+from app.main import create_app
+from app.models.analyzer import Resume
+from app.models.job_application import JobApplication
+from app.services.file_storage import LocalFileStorage
 from app.services.relevance_scorer import (
     compute_term_recall,
     compute_tfidf_similarity,
@@ -73,3 +86,85 @@ def test_scoring_is_deterministic_and_respects_max_terms() -> None:
 
     with pytest.raises(ValueError, match="max_terms must be positive"):
         score_resume_against_jd(resume, jd, max_terms=0)
+
+
+def test_relevance_score_endpoint_works_with_saved_and_pasted_jd(tmp_path: Path) -> None:
+    db_path = tmp_path / "rel_api.db"
+    database_url = f"sqlite:///{db_path.as_posix()}"
+
+    alembic_config = Config(str(BACKEND_DIR / "alembic.ini"))
+    alembic_config.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
+    alembic_config.set_main_option("sqlalchemy.url", database_url)
+    command.upgrade(alembic_config, "head")
+
+    engine = create_db_engine(database_url)
+    SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    storage = LocalFileStorage(base_dir=tmp_path / "uploads", max_size_mb=1)
+
+    with SessionLocal() as db:
+        resume = Resume(
+            file_name="dummy_resume.pdf",
+            file_path="resumes/dummy_resume.pdf",
+            extracted_text="Python FastAPI PostgreSQL Docker backend engineer.",
+            version=1,
+        )
+        job = JobApplication(
+            company="Example Corp",
+            job_title="Backend Engineer",
+            status="Applied",
+            job_description="Looking for Python FastAPI PostgreSQL and Kubernetes experience.",
+        )
+        db.add_all([resume, job])
+        db.commit()
+        resume_id = resume.id
+        job_id = job.id
+
+    def override_get_db():
+        with SessionLocal() as session:
+            yield session
+
+    app = create_app(
+        Settings(
+            app_display_name="Shortlist",
+            api_prefix="/api/v1",
+            database_url=database_url,
+            cors_origins=(),
+            environment="test",
+            auth_enabled=False,
+        )
+    )
+    app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_file_storage] = lambda: storage
+
+    client = TestClient(app)
+    try:
+        saved_resp = client.post(
+            "/api/v1/analyzer/relevance-score",
+            json={"resume_id": resume_id, "job_application_id": job_id},
+        )
+        assert saved_resp.status_code == 200
+        body = saved_resp.json()
+        assert 0.0 < body["similarity_score"] < 1.0
+        assert "fastapi" in body["matched_terms"]
+        assert "kubernetes" in body["missing_terms"]
+
+        pasted_resp = client.post(
+            "/api/v1/analyzer/relevance-score",
+            json={"resume_id": resume_id, "job_description": "Python FastAPI Docker"},
+        )
+        assert pasted_resp.status_code == 200
+        assert pasted_resp.json()["jd_term_coverage"] == 1.0
+
+        missing_resume = client.post(
+            "/api/v1/analyzer/relevance-score",
+            json={"resume_id": 9999, "job_description": "Python FastAPI"},
+        )
+        assert missing_resume.status_code == 404
+
+        missing_source = client.post(
+            "/api/v1/analyzer/relevance-score",
+            json={"resume_id": resume_id},
+        )
+        assert missing_source.status_code == 422
+    finally:
+        engine.dispose()

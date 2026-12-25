@@ -32,7 +32,9 @@ from app.schemas.analyzer import (
     ResumeMatchOutput,
     ResumeRead,
 )
+from app.schemas.evals import RelevanceScoreResult
 from app.services.document_parser import extract_text_from_bytes
+from app.services.relevance_scorer import score_resume_against_jd
 from app.services.file_storage import (
     DOCUMENT_ALLOWED_EXTENSIONS,
     RESUME_ALLOWED_EXTENSIONS,
@@ -311,6 +313,24 @@ class AnalyzerService:
                 has_sufficient_context=True,
                 sources=sources,
             )
+
+    def score_relevance(
+        self,
+        *,
+        resume_id: int,
+        job_application_id: Optional[int] = None,
+        pasted_job_description: Optional[str] = None,
+    ) -> RelevanceScoreResult:
+        """Compute offline TF-IDF lexical relevance baseline without calling an LLM."""
+        resume = self._db.get(Resume, resume_id)
+        if resume is None:
+            raise AnalyzerInputError("Selected resume was not found.")
+        resolved_jd = resolve_job_description(
+            self._db,
+            job_application_id=job_application_id,
+            pasted_job_description=pasted_job_description,
+        )
+        return score_resume_against_jd(resume.extracted_text, resolved_jd.text)
 
     def run_resume_match(
         self,

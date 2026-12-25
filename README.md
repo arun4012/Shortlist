@@ -116,6 +116,7 @@ npx ng build
 | `POST` | `/analyzer/documents/upload` | Upload PDF/DOCX/TXT/MD career doc, extract text, chunk & index in ChromaDB |
 | `GET` | `/analyzer/documents` | List career documents (metadata only) |
 | `DELETE` | `/analyzer/documents/{id}` | Delete document record, local file, and ChromaDB vectors |
+| `POST` | `/analyzer/relevance-score` | Compute offline TF-IDF lexical relevance baseline without calling an LLM |
 | `POST` | `/analyzer/resume-match` | Run evidence-based resume vs JD match and persist report |
 | `GET` | `/analyzer/results` | List saved analysis reports (filterable by `analysis_type`, `job_application_id`) |
 | `GET` | `/analyzer/results/{id}` | Retrieve a full analysis report |

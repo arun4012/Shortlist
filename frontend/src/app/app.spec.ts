@@ -54,5 +54,6 @@ describe('App shell', () => {
     expect(compiled.querySelector('[data-testid="signout-btn"]')?.textContent?.trim()).toBe(
       'Sign out',
     );
+    expect(compiled.querySelector('mat-sidenav.mat-sidenav-fixed')).not.toBeNull();
   });
 });
