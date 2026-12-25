@@ -170,10 +170,30 @@ cd d:\CareerOS\backend
 
 *(Built-in `answer_faithfulness` and `answer_relevance` use deterministic lexical/TF-IDF grounding proxies so evaluation runs offline on modest hardware. Optional `--with-ragas` is supported when `ragas` is installed in a separate eval environment; PyPI supports Python `>=3.9`, not installed by default.)*
 
+## MCP Tool Server (Stdio, Zero New Dependencies)
+
+`backend/scripts/mcp_server.py` exposes the 4 scoped PRD Section 6.6 tools over standard MCP JSON-RPC 2.0 `stdio` (compatible with Python 3.9 without requiring Python 3.11+ for the official `mcp` SDK):
+
+- `get_job_applications` (read-only)
+- `search_career_documents` (read-only RAG search)
+- `get_interview_history` (read-only session summaries)
+- `create_learning_tasks` (requires explicit `approved: true`; unapproved calls are rejected)
+
+```json
+{
+  "mcpServers": {
+    "shortlist": {
+      "command": "d:/CareerOS/backend/.venv/Scripts/python.exe",
+      "args": ["d:/CareerOS/backend/scripts/mcp_server.py"]
+    }
+  }
+}
+```
+
 ## Deferred Post-MVP Items
 
 - Live Google Gemini API (`gemini-3.5-flash-lite`) & local `all-MiniLM-L6-v2` + ChromaDB smoke tests have passed (requires your own `LLM_API_KEY` in `backend/.env` for live AI calls).
 - Optional `ragas` LLM-as-judge adapter install (requires approving a pinned `ragas` version).
 - Optional `langfuse<5` SDK install for live Langfuse cloud delivery (privacy-safe metadata tracing & structured JSON logs are active in `backend/app/core/observability.py`).
-- MCP tool server integration (PRD Section 6.6).
+- Optional migration to the official Python `mcp` SDK if upgrading backend runtime from Python 3.9 to 3.11+.
 - Docker packaging (deferred — current deployment runs cleanly on Vercel + Render Free + Neon PostgreSQL, and CI runs in `.github/workflows/ci.yml`).
