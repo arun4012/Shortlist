@@ -158,7 +158,7 @@
     <mat-accordion class="flat-expansion" multi>
       @for (question of session.questions; track question.id; let idx = $index) {
         <mat-expansion-panel [expanded]="idx === 0 || question.answers.length > 0">
-          <mat-expansion-panel-header>
+          <mat-expansion-panel-header class="question-panel-header">
             <mat-panel-title class="question-header-title">
               <span class="wrap-text">{{ idx + 1 }}. {{ question.question }}</span>
             </mat-panel-title>

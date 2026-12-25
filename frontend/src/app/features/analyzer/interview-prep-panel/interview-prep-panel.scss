@@ -37,7 +37,7 @@
 }
 
 .answer-field {
-  margin-top: 0.5rem;
+  margin-top: 0.65rem;
 }
 
 .questions-section {
@@ -65,8 +65,7 @@
 .question-header-title {
   font-weight: 600;
   line-height: 1.4;
-  flex: 1 1 auto;
-  margin-right: 0.75rem;
+  min-width: 0;
 }
 
 .badge-row {
@@ -74,7 +73,6 @@
   flex-wrap: wrap;
   gap: 0.35rem;
   justify-content: flex-end;
-  flex-grow: 0;
 }
 
 .evaluation-box {

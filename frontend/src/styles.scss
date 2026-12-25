@@ -497,16 +497,20 @@ input[type='datetime-local'].mat-mdc-input-element::-webkit-datetime-edit-fields
 @media (max-width: 640px) {
   .workspace-tabs .mat-mdc-tab {
     min-width: 0;
-    padding: 0 10px;
-    flex-grow: 1;
+    padding: 0 8px;
+    flex: 1 1 0;
+    white-space: normal;
   }
 
   .workspace-tabs .mdc-tab__text-label {
     font-size: 0.8125rem;
+    line-height: 1.2;
     letter-spacing: 0;
+    white-space: normal;
+    text-align: center;
   }
 
-  .workspace-tabs .mat-mdc-tab-header-pagination {
+  .workspace-tabs .mat-mdc-tab-header-pagination-controls-enabled .mat-mdc-tab-header-pagination {
     display: none;
   }
 }
@@ -517,19 +521,72 @@ input[type='datetime-local'].mat-mdc-input-element::-webkit-datetime-edit-fields
   border-radius: 8px;
   box-shadow: none;
   background-color: var(--app-surface);
+  --mat-expansion-header-collapsed-state-height: auto;
+  --mat-expansion-header-expanded-state-height: auto;
 }
 
 .flat-expansion.mat-accordion .mat-expansion-panel:not(:last-child) {
   margin-bottom: 0.6rem;
 }
 
-.flat-expansion .mat-expansion-panel-header {
+.flat-expansion .mat-expansion-panel-header,
+.flat-expansion .mat-expansion-panel-header.mat-expanded {
+  height: auto;
   min-height: 48px;
-  padding: 0 1rem;
+  padding: 0.75rem 1rem;
 }
 
 .flat-expansion .mat-expansion-panel-body {
   padding: 0 1rem 1rem;
+}
+
+.flat-expansion .question-panel-header {
+  align-items: flex-start;
+  padding: 0.85rem 1rem;
+}
+
+.flat-expansion .question-panel-header .mat-content {
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.flat-expansion .question-panel-header .mat-expansion-panel-header-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-right: 0;
+  align-items: flex-start;
+}
+
+.flat-expansion .question-panel-header .mat-expansion-panel-header-description {
+  flex: 0 0 auto;
+  margin-right: 0;
+  justify-content: flex-end;
+  align-items: flex-start;
+}
+
+.flat-expansion .question-panel-header .mat-expansion-indicator {
+  flex-shrink: 0;
+  margin-left: 0.75rem;
+  margin-top: 0.1rem;
+}
+
+@media (max-width: 768px) {
+  .flat-expansion .question-panel-header .mat-content {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .flat-expansion .question-panel-header .mat-expansion-panel-header-title,
+  .flat-expansion .question-panel-header .mat-expansion-panel-header-description {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .flat-expansion .question-panel-header .mat-expansion-panel-header-description {
+    justify-content: flex-start;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

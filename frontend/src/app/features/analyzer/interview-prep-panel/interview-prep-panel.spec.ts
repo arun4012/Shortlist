@@ -104,4 +104,42 @@ describe('InterviewPrepPanel', () => {
     expect(evalText).toContain('Practical knowledge');
     expect(evalText).toContain('Mention custom validators.');
   });
+
+  it('renders responsive question-panel-header with full question text and both badges', () => {
+    const longQuestion =
+      'How would you design a parser for a complex legacy workflow definition and convert its expressions and actions into an Abstract Syntax Tree representing equivalent logic?';
+    const longSession: InterviewSessionRead = {
+      ...sampleSession,
+      questions: [
+        {
+          id: 21,
+          session_id: 5,
+          question: longQuestion,
+          category: 'scenario',
+          difficulty: 'hard',
+          answers: [],
+        },
+      ],
+    };
+    const { fixture, apiMock } = setup();
+    apiMock.generateInterviewQuestions.mockReturnValue(of(longSession));
+
+    const comp = fixture.componentInstance as unknown as {
+      jdSourceMode: { set(v: 'saved' | 'paste'): void };
+      pastedJd: { set(v: string): void };
+      generateQuestions(): void;
+    };
+    comp.jdSourceMode.set('paste');
+    comp.pastedJd.set('Workflow migration role');
+    comp.generateQuestions();
+    fixture.detectChanges();
+
+    const header = fixture.nativeElement.querySelector(
+      'mat-expansion-panel-header.question-panel-header',
+    ) as HTMLElement | null;
+    expect(header).not.toBeNull();
+    expect(header?.querySelector('.question-header-title')?.textContent).toContain(longQuestion);
+    expect(header?.querySelector('.badge-row')?.textContent).toContain('Scenario');
+    expect(header?.querySelector('.badge-row')?.textContent).toContain('Hard');
+  });
 });
