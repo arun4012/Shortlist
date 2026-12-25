@@ -1,8 +1,7 @@
+import math
 import re
-from typing import List, Tuple
-
-from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
+from collections import Counter
+from typing import Dict, FrozenSet, List, Optional, Tuple
 
 from app.schemas.evals import RelevanceScoreResult
 
@@ -15,15 +14,35 @@ _BASELINE_NOTE = (
     "experience, synonyms, or context."
 )
 
+# Compact fallback stop-word set used only on slim cloud hosts without scikit-learn.
+_FALLBACK_STOP_WORDS: FrozenSet[str] = frozenset(
+    {
+        "a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "from",
+        "has", "have", "in", "into", "is", "it", "its", "of", "on", "or", "our",
+        "such", "that", "the", "their", "then", "there", "these", "they", "this",
+        "to", "was", "we", "were", "will", "with", "you", "your",
+    }
+)
+
+
+def _get_stop_words() -> FrozenSet[str]:
+    try:
+        from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
+
+        return frozenset(ENGLISH_STOP_WORDS)
+    except ImportError:
+        return _FALLBACK_STOP_WORDS
+
 
 def tokenize_terms(text: str) -> List[str]:
     """Extract normalized lowercase terms excluding standard English stop words."""
     if not text or not text.strip():
         return []
+    stop_words = _get_stop_words()
     tokens: List[str] = []
     for raw in re.findall(_TOKEN_PATTERN, text.lower()):
         cleaned = _EDGE_PUNCT_RE.sub("", raw)
-        if not cleaned or cleaned in ENGLISH_STOP_WORDS:
+        if not cleaned or cleaned in stop_words:
             continue
         if len(cleaned) == 1 and not cleaned.isalpha():
             continue
@@ -33,12 +52,55 @@ def tokenize_terms(text: str) -> List[str]:
     return tokens
 
 
-def compute_tfidf_similarity(text_a: str, text_b: str) -> float:
-    """Compute cosine similarity in [0.0, 1.0] between two texts using TF-IDF."""
-    tokens_a = tokenize_terms(text_a)
-    tokens_b = tokenize_terms(text_b)
-    if not tokens_a or not tokens_b:
-        return 0.0
+def _pure_python_tfidf_pair(
+    tokens_a: List[str],
+    tokens_b: List[str],
+) -> Tuple[float, Dict[str, float], Dict[str, float]]:
+    """Compute scikit-learn-equivalent sublinear TF-IDF cosine similarity without sklearn."""
+    counts_a = Counter(tokens_a)
+    counts_b = Counter(tokens_b)
+    vocab = sorted(set(counts_a.keys()).union(counts_b.keys()))
+    if not vocab:
+        return 0.0, {}, {}
+
+    # Smooth IDF formula matching sklearn TfidfVectorizer(smooth_idf=True, sublinear_tf=True).
+    weights_a: Dict[str, float] = {}
+    weights_b: Dict[str, float] = {}
+    for term in vocab:
+        df = (1 if term in counts_a else 0) + (1 if term in counts_b else 0)
+        idf = math.log((1.0 + 2.0) / (1.0 + df)) + 1.0
+        tf_a = (1.0 + math.log(counts_a[term])) if term in counts_a else 0.0
+        tf_b = (1.0 + math.log(counts_b[term])) if term in counts_b else 0.0
+        weights_a[term] = tf_a * idf
+        weights_b[term] = tf_b * idf
+
+    norm_a = math.sqrt(sum(v * v for v in weights_a.values()))
+    norm_b = math.sqrt(sum(v * v for v in weights_b.values()))
+    if norm_a == 0.0 or norm_b == 0.0:
+        return 0.0, {}, {}
+
+    vec_a = {t: v / norm_a for t, v in weights_a.items()}
+    vec_b = {t: v / norm_b for t, v in weights_b.items()}
+    sim = sum(vec_a[t] * vec_b[t] for t in vocab)
+    return max(0.0, min(1.0, sim)), vec_a, vec_b
+
+
+def _compute_tfidf_pair(
+    text_a: str,
+    text_b: str,
+    tokens_a: Optional[List[str]] = None,
+    tokens_b: Optional[List[str]] = None,
+) -> Tuple[float, Dict[str, float], Dict[str, float]]:
+    toks_a = tokens_a if tokens_a is not None else tokenize_terms(text_a)
+    toks_b = tokens_b if tokens_b is not None else tokenize_terms(text_b)
+    if not toks_a or not toks_b:
+        return 0.0, {}, {}
+
+    try:
+        from sklearn.feature_extraction.text import TfidfVectorizer
+        from sklearn.metrics.pairwise import cosine_similarity
+    except ImportError:
+        return _pure_python_tfidf_pair(toks_a, toks_b)
 
     vectorizer = TfidfVectorizer(
         tokenizer=lambda value: tokenize_terms(value),
@@ -48,9 +110,19 @@ def compute_tfidf_similarity(text_a: str, text_b: str) -> float:
         sublinear_tf=True,
     )
     matrix = vectorizer.fit_transform([text_a, text_b])
-    score = float(cosine_similarity(matrix[0:1], matrix[1:2])[0][0])
-    clamped = max(0.0, min(1.0, score))
-    return round(clamped, 4)
+    sim = float(cosine_similarity(matrix[0:1], matrix[1:2])[0][0])
+    feature_names = vectorizer.get_feature_names_out()
+    row_a = matrix[0].toarray()[0]
+    row_b = matrix[1].toarray()[0]
+    vec_a = {str(term): float(row_a[idx]) for idx, term in enumerate(feature_names)}
+    vec_b = {str(term): float(row_b[idx]) for idx, term in enumerate(feature_names)}
+    return max(0.0, min(1.0, sim)), vec_a, vec_b
+
+
+def compute_tfidf_similarity(text_a: str, text_b: str) -> float:
+    """Compute cosine similarity in [0.0, 1.0] between two texts using TF-IDF."""
+    sim, _, _ = _compute_tfidf_pair(text_a, text_b)
+    return round(sim, 4)
 
 
 def compute_term_recall(reference_text: str, candidate_text: str) -> float:
@@ -89,28 +161,20 @@ def score_resume_against_jd(
             notes=notes,
         )
 
-    vectorizer = TfidfVectorizer(
-        tokenizer=lambda value: tokenize_terms(value),
-        preprocessor=None,
-        token_pattern=None,
-        lowercase=False,
-        sublinear_tf=True,
+    sim, resume_weights, jd_weights = _compute_tfidf_pair(
+        resume_text,
+        job_description,
+        tokens_a=resume_tokens,
+        tokens_b=jd_tokens,
     )
-    matrix = vectorizer.fit_transform([resume_text, job_description])
-    sim = float(cosine_similarity(matrix[0:1], matrix[1:2])[0][0])
-    sim_score = round(max(0.0, min(1.0, sim)), 4)
-
-    feature_names = vectorizer.get_feature_names_out()
-    resume_weights = matrix[0].toarray()[0]
-    jd_weights = matrix[1].toarray()[0]
+    sim_score = round(sim, 4)
 
     jd_ranked: List[Tuple[str, float, bool]] = []
-    for idx, term in enumerate(feature_names):
-        jd_w = float(jd_weights[idx])
+    for term, jd_w in jd_weights.items():
         if jd_w <= 0.0:
             continue
-        in_resume = float(resume_weights[idx]) > 0.0
-        jd_ranked.append((str(term), jd_w, in_resume))
+        in_resume = resume_weights.get(term, 0.0) > 0.0
+        jd_ranked.append((term, jd_w, in_resume))
 
     # Deterministic ordering: highest JD TF-IDF weight first, then alphabetical.
     jd_ranked.sort(key=lambda item: (-item[1], item[0]))

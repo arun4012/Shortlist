@@ -168,3 +168,20 @@ def test_relevance_score_endpoint_works_with_saved_and_pasted_jd(tmp_path: Path)
         assert missing_source.status_code == 422
     finally:
         engine.dispose()
+
+
+def test_pure_python_fallback_matches_tfidf_math() -> None:
+    from app.services.relevance_scorer import _pure_python_tfidf_pair
+
+    resume = "Python FastAPI PostgreSQL Docker backend engineer"
+    jd = "Seeking Python FastAPI PostgreSQL Kubernetes engineer"
+    sim_sklearn = compute_tfidf_similarity(resume, jd)
+    sim_fallback, vec_a, vec_b = _pure_python_tfidf_pair(
+        tokenize_terms(resume),
+        tokenize_terms(jd),
+    )
+
+    assert round(sim_fallback, 4) == pytest.approx(sim_sklearn, abs=0.001)
+    assert vec_a["fastapi"] > 0.0
+    assert vec_b["kubernetes"] > 0.0
+    assert vec_a["kubernetes"] == 0.0
