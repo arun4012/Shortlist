@@ -146,9 +146,30 @@ npx ng build
 - Agent chat is restricted to scoped read-only tools; writing learning tasks requires explicit human approval (`approved=True` / `POST /agent/workflows/{id}/approve`) and no unrestricted SQL or arbitrary commands are exposed.
 - All automated tests use dummy data only.
 
+## Evaluation Harness (Offline & Optional Live)
+
+- **Traditional job relevance scorer (`scikit-learn` TF-IDF):** `backend/app/services/relevance_scorer.py` (internal service, zero LLM calls).
+- **RAG evaluation runner:** runs against dummy career notes (`backend/evals/rag_eval_dataset.json`) in an isolated temp SQLite DB + ChromaDB store without logging raw document contents.
+
+```powershell
+cd d:\CareerOS\backend
+
+# Offline check (zero API cost, deterministic doubles)
+.\.venv\Scripts\python.exe scripts/run_rag_eval.py --mode offline --format markdown
+
+# Real embeddings + ChromaDB with stubbed LLM answers
+.\.venv\Scripts\python.exe scripts/run_rag_eval.py --mode local-embeddings --format markdown
+
+# Live end-to-end evaluation (requires LLM_API_KEY in backend/.env)
+.\.venv\Scripts\python.exe scripts/run_rag_eval.py --mode live --format json --output data/rag_eval_report.json
+```
+
+*(Built-in `answer_faithfulness` and `answer_relevance` use deterministic lexical/TF-IDF grounding proxies so evaluation runs offline on modest hardware. Optional `--with-ragas` is supported when `ragas` is installed in a separate eval environment; PyPI supports Python `>=3.9`, not installed by default.)*
+
 ## Deferred Post-MVP Items
 
 - Live Google Gemini API (`gemini-3.5-flash-lite`) & local `all-MiniLM-L6-v2` + ChromaDB smoke tests have passed (requires your own `LLM_API_KEY` in `backend/.env` for live AI calls).
+- Optional `ragas` LLM-as-judge adapter install (requires approving a pinned `ragas` version).
+- Langfuse tracing & observability (PRD Section 7.4 / Week 7).
 - MCP tool server integration (PRD Section 6.6).
-- Automated RAGAS evaluation & Langfuse tracing (PRD Week 7).
-- Docker & GitHub Actions CI/CD packaging (PRD Week 8).
+- Docker packaging (PRD Week 8; GitHub Actions CI is already active in `.github/workflows/ci.yml`).
