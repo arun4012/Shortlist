@@ -14,6 +14,7 @@ Personal career management platform built as a modular full-stack application (`
 - **Backend:** Python 3.9+, FastAPI, Pydantic, SQLAlchemy, Alembic, SQLite, Pytest, `pypdf`, `python-docx`, `python-multipart`
 - **AI / RAG / Agent:** LangChain (`langchain-core`, `langchain-google-genai`), LangGraph (`langgraph`), Sentence Transformers (`all-MiniLM-L6-v2`, lazy-loaded), ChromaDB (persistent local store)
 - **Frontend:** Angular 21, TypeScript, Angular Material, RxJS, Reactive Forms, Vitest
+- **CI & Deployment:** GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), Oracle Cloud Always Free + Caddy HTTPS guide ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md))
 
 ## Prerequisites (Windows 10)
 
