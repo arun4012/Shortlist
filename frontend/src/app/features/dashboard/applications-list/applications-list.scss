@@ -1,9 +1,13 @@
 .applications-card {
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.75rem;
 }
 
 .applications-card mat-card-header {
-  padding-bottom: 0.75rem;
+  padding: 1rem 1.25rem 0.75rem;
+}
+
+.applications-card mat-card-content {
+  padding: 0 1.25rem 0.75rem;
 }
 
 .filters-row {
@@ -23,7 +27,7 @@
 }
 
 .clear-btn {
-  height: 40px;
+  height: 44px;
 }
 
 .list-loading-bar {
@@ -32,33 +36,63 @@
 
 .list-error {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
   padding: 0.75rem 1rem;
   margin-bottom: 0.75rem;
   border: 1px solid #f5c2c7;
-  border-radius: 6px;
-  background-color: #fef2f2;
-  color: #991b1b;
+  border-radius: 8px;
+  background-color: var(--app-danger-soft);
+  color: var(--app-danger);
 }
 
 .table-wrapper {
   overflow-x: auto;
+  margin: 0 -0.25rem;
+  padding: 0 0.25rem;
 }
 
 .applications-table {
   width: 100%;
+  min-width: 680px;
 }
 
-.actions-header,
+.applications-table .mat-mdc-row:hover {
+  background-color: var(--app-surface-subtle);
+}
+
+.date-cell {
+  white-space: nowrap;
+  color: var(--app-text-muted);
+}
+
+.actions-header {
+  text-align: right;
+  padding-right: 1rem;
+}
+
 .actions-cell {
   text-align: right;
   white-space: nowrap;
 }
 
+.action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
 .empty-state {
-  margin: 0.75rem 0 1rem;
+  margin: 0.75rem 0 1.25rem;
   color: var(--app-text-muted);
   font-size: 0.9rem;
+}
+
+@media (max-width: 640px) {
+  .select-field,
+  .clear-btn {
+    flex: 1 1 100%;
+  }
 }

@@ -32,9 +32,9 @@
     <mat-card-header>
       <mat-card-title>Role Details</mat-card-title>
     </mat-card-header>
-    <mat-card-content class="form-grid">
+    <mat-card-content class="form-grid-3">
       <mat-form-field appearance="outline">
-        <mat-label>Company *</mat-label>
+        <mat-label>Company</mat-label>
         <input matInput formControlName="company" data-testid="field-company" />
         @if (form.controls.company.hasError('required')) {
           <mat-error>Company name is required.</mat-error>
@@ -42,7 +42,7 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>Job title *</mat-label>
+        <mat-label>Job title</mat-label>
         <input matInput formControlName="job_title" data-testid="field-job-title" />
         @if (form.controls.job_title.hasError('required')) {
           <mat-error>Job title is required.</mat-error>
@@ -50,7 +50,7 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>Status *</mat-label>
+        <mat-label>Status</mat-label>
         <mat-select formControlName="status" data-testid="field-status">
           @for (status of statuses; track status) {
             <mat-option [value]="status">{{ status }}</mat-option>
@@ -87,7 +87,7 @@
     <mat-card-header>
       <mat-card-title>Timeline & Compensation</mat-card-title>
     </mat-card-header>
-    <mat-card-content class="form-grid">
+    <mat-card-content class="form-grid-3">
       <mat-form-field appearance="outline">
         <mat-label>Applied date</mat-label>
         <input matInput type="date" formControlName="applied_on" />
@@ -124,7 +124,7 @@
     <mat-card-header>
       <mat-card-title>Recruiter & Content</mat-card-title>
     </mat-card-header>
-    <mat-card-content class="form-grid">
+    <mat-card-content class="form-grid-2">
       <mat-form-field appearance="outline">
         <mat-label>Recruiter name</mat-label>
         <input matInput formControlName="recruiter_name" />

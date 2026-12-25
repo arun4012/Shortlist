@@ -13,6 +13,7 @@ import {
   FollowUpItem,
 } from '../../core/models/job-application.model';
 import { CareerApiService } from '../../core/services/career-api.service';
+import { normalizeUtcTimestamp } from '../../shared/job-validators';
 import { getStatusCssClass } from '../../shared/status-badge.util';
 import { ApplicationsList } from './applications-list/applications-list';
 
@@ -42,6 +43,7 @@ export class DashboardPage implements OnInit {
   protected readonly stats = signal<DashboardStats | null>(null);
   protected readonly followUps = signal<FollowUpItem[]>([]);
   protected readonly getStatusCssClass = getStatusCssClass;
+  protected readonly normalizeUtcTimestamp = normalizeUtcTimestamp;
 
   protected readonly statusBreakdown = computed<StatusSummaryItem[]>(() => {
     const counts = this.stats()?.applications_by_status ?? {};

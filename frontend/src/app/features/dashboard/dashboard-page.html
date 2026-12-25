@@ -91,7 +91,7 @@
                   <span class="item-subtitle">{{ job.company }}</span>
                 </div>
                 <div class="item-meta">
-                  <span class="meta-date">{{ job.interview_date | date: 'medium' }}</span>
+                  <span class="meta-date">{{ normalizeUtcTimestamp(job.interview_date) | date: 'medium' }}</span>
                   <span class="status-badge" [class]="getStatusCssClass(job.status)">
                     {{ job.status }}
                   </span>

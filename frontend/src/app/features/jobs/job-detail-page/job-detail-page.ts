@@ -13,7 +13,7 @@ import {
   ConfirmDialog,
   ConfirmDialogData,
 } from '../../../shared/confirm-dialog/confirm-dialog';
-import { isSafeHttpUrl } from '../../../shared/job-validators';
+import { isSafeHttpUrl, normalizeUtcTimestamp } from '../../../shared/job-validators';
 import { getStatusCssClass } from '../../../shared/status-badge.util';
 
 @Component({
@@ -42,6 +42,7 @@ export class JobDetailPage implements OnInit {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly getStatusCssClass = getStatusCssClass;
   protected readonly isSafeHttpUrl = isSafeHttpUrl;
+  protected readonly normalizeUtcTimestamp = normalizeUtcTimestamp;
 
   ngOnInit(): void {
     const rawId = this.route.snapshot.paramMap.get('id');

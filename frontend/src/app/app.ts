@@ -1,10 +1,13 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatListModule } from '@angular/material/list';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { Title } from '@angular/platform-browser';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 
 import { APP_SETTINGS } from './core/config/app-settings';
 
@@ -13,6 +16,7 @@ interface NavigationItem {
   route?: string;
   disabled: boolean;
   badge?: string;
+  icon: 'dashboard' | 'analyzer' | 'agent';
 }
 
 @Component({
@@ -20,7 +24,6 @@ interface NavigationItem {
   imports: [
     RouterOutlet,
     RouterLink,
-    RouterLinkActive,
     MatSidenavModule,
     MatToolbarModule,
     MatListModule,
@@ -31,15 +34,52 @@ interface NavigationItem {
 })
 export class App implements OnInit {
   private readonly titleService = inject(Title);
+  private readonly breakpointObserver = inject(BreakpointObserver);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly appDisplayName = APP_SETTINGS.displayName;
+  protected readonly isMobile = signal(false);
+  protected readonly sidenavOpened = signal(true);
+  protected readonly currentUrl = signal('/dashboard');
+
   protected readonly navigationItems: readonly NavigationItem[] = [
-    { label: 'Dashboard', route: '/dashboard', disabled: false },
-    { label: 'AI Career Analyzer', disabled: true, badge: 'Coming soon' },
-    { label: 'Career AI Agent', disabled: true, badge: 'Coming soon' },
+    { label: 'Dashboard', route: '/dashboard', disabled: false, icon: 'dashboard' },
+    { label: 'AI Career Analyzer', disabled: true, badge: 'Coming soon', icon: 'analyzer' },
+    { label: 'Career AI Agent', disabled: true, badge: 'Coming soon', icon: 'agent' },
   ];
 
   ngOnInit(): void {
     this.titleService.setTitle(this.appDisplayName);
+    this.currentUrl.set(this.router.url || '/dashboard');
+
+    this.breakpointObserver
+      .observe(['(max-width: 960px)'])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((state) => {
+        this.isMobile.set(state.matches);
+        this.sidenavOpened.set(!state.matches);
+      });
+
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((event) => {
+        this.currentUrl.set(event.urlAfterRedirects);
+        if (this.isMobile()) {
+          this.sidenavOpened.set(false);
+        }
+      });
+  }
+
+  protected toggleSidenav(): void {
+    this.sidenavOpened.update((open) => !open);
+  }
+
+  protected isDashboardActive(): boolean {
+    const url = this.currentUrl();
+    return url === '/' || url.startsWith('/dashboard') || url.startsWith('/jobs');
   }
 }

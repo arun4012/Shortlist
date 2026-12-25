@@ -2,12 +2,20 @@
 
 :root {
   --app-surface: #ffffff;
-  --app-background: #f5f7fa;
-  --app-border: #dce2ea;
-  --app-text: #1c2430;
-  --app-text-muted: #5b6677;
-  --app-primary: #1a56db;
+  --app-surface-subtle: #f8fafc;
+  --app-background: #f3f6fa;
+  --app-border: #dce3ec;
+  --app-border-strong: #c3cedb;
+  --app-text: #141c27;
+  --app-text-muted: #4a5568;
+  --app-text-subtle: #5f6c80;
+  --app-primary: #1554c0;
   --app-primary-soft: #e8f0fe;
+  --app-danger: #b91c1c;
+  --app-danger-hover: #991b1b;
+  --app-danger-soft: #fef2f2;
+  --app-focus-ring: #1a56db;
+  --app-radius: 10px;
 }
 
 html {
@@ -25,6 +33,11 @@ html {
       density: 0,
     )
   );
+  --mat-sidenav-container-shape: 0px;
+  --mat-sidenav-container-divider-color: var(--app-border);
+  --mat-card-outlined-container-shape: var(--app-radius);
+  --mat-card-outlined-outline-color: var(--app-border);
+  --mat-card-outlined-container-color: var(--app-surface);
 }
 
 html,
@@ -35,43 +48,104 @@ body {
 body {
   margin: 0;
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-size: 0.9375rem;
+  line-height: 1.5;
   background-color: var(--app-background);
   color: var(--app-text);
+  caret-color: var(--app-primary);
 }
 
 * {
   box-sizing: border-box;
 }
 
+::selection {
+  background-color: #dbeafe;
+  color: #0f172a;
+}
+
+:focus-visible {
+  outline: 2px solid var(--app-focus-ring);
+  outline-offset: 2px;
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Consistent descender clearance for native date/datetime-local inputs inside Material fields */
+input[type='date'].mat-mdc-input-element,
+input[type='datetime-local'].mat-mdc-input-element {
+  line-height: 1.5;
+  min-height: 1.75em;
+  overflow: visible;
+}
+
+input[type='date'].mat-mdc-input-element::-webkit-datetime-edit,
+input[type='datetime-local'].mat-mdc-input-element::-webkit-datetime-edit {
+  padding: 2px 0 4px;
+  line-height: 1.5;
+}
+
+input[type='date'].mat-mdc-input-element::-webkit-datetime-edit-fields-wrapper,
+input[type='datetime-local'].mat-mdc-input-element::-webkit-datetime-edit-fields-wrapper {
+  padding: 2px 0 3px;
+}
+
+/* Destructive action buttons (semantic danger tokens for M3 buttons) */
+.btn-danger {
+  --mat-button-filled-container-color: var(--app-danger);
+  --mat-button-filled-label-text-color: #ffffff;
+  --mat-button-filled-state-layer-color: #ffffff;
+  --mat-button-filled-hover-state-layer-opacity: 0.08;
+  --mat-sys-primary: var(--app-danger);
+  --mat-sys-on-primary: #ffffff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  --mat-button-filled-container-color: var(--app-danger-hover);
+}
+
+.btn-danger-text {
+  --mat-button-text-label-text-color: var(--app-danger);
+  --mat-button-text-state-layer-color: var(--app-danger);
+  --mat-sys-primary: var(--app-danger);
+}
+
+/* Status badges (all >= 4.5:1 WCAG AA text contrast) */
 .status-badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.15rem 0.55rem;
+  padding: 0.18rem 0.6rem;
   border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.35;
   white-space: nowrap;
 }
 
 .status-saved {
-  background-color: #eef2f7;
-  color: #3f4b5b;
+  background-color: #edf1f5;
+  color: #334155;
 }
 
 .status-applied {
-  background-color: #e8f0fe;
-  color: #174ea6;
+  background-color: #e6effe;
+  color: #15469b;
 }
 
 .status-assessment {
-  background-color: #f3e8fd;
+  background-color: #f3e8ff;
   color: #6b21a8;
 }
 
 .status-interview {
   background-color: #fef3c7;
-  color: #92400e;
+  color: #854d0e;
 }
 
 .status-hr {
@@ -90,17 +164,49 @@ body {
 }
 
 .status-withdrawn {
-  background-color: #f1f5f9;
-  color: #475569;
+  background-color: #e2e8f0;
+  color: #334155;
 }
 
 .overdue-badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.1rem 0.45rem;
+  padding: 0.12rem 0.5rem;
   border-radius: 999px;
   font-size: 0.7rem;
   font-weight: 600;
   background-color: #fee2e2;
   color: #991b1b;
+}
+
+/* Consistent subtle scrollbars */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.08s !important;
+  }
 }

@@ -34,8 +34,8 @@
       </a>
       <button
         mat-flat-button
-        color="warn"
         type="button"
+        class="btn-danger"
         [disabled]="deleting()"
         (click)="confirmDelete(current)"
         data-testid="delete-detail-btn"
@@ -79,15 +79,17 @@
       </div>
       <div class="meta-item">
         <span class="meta-label">Applied Date</span>
-        <span class="meta-value">{{ current.applied_on ? (current.applied_on | date: 'mediumDate') : '—' }}</span>
+        <span class="meta-value tabular-nums">{{ current.applied_on ? (current.applied_on | date: 'mediumDate') : '—' }}</span>
       </div>
       <div class="meta-item">
         <span class="meta-label">Interview Date</span>
-        <span class="meta-value">{{ current.interview_date ? (current.interview_date | date: 'medium') : '—' }}</span>
+        <span class="meta-value tabular-nums">
+          {{ current.interview_date ? (normalizeUtcTimestamp(current.interview_date) | date: 'medium') : '—' }}
+        </span>
       </div>
       <div class="meta-item">
         <span class="meta-label">Follow-up Date</span>
-        <span class="meta-value">{{ current.follow_up_date ? (current.follow_up_date | date: 'mediumDate') : '—' }}</span>
+        <span class="meta-value tabular-nums">{{ current.follow_up_date ? (current.follow_up_date | date: 'mediumDate') : '—' }}</span>
       </div>
       <div class="meta-item">
         <span class="meta-label">Recruiter</span>
@@ -104,15 +106,15 @@
       </div>
       <div class="meta-item">
         <span class="meta-label">Current CTC</span>
-        <span class="meta-value">{{ current.current_ctc || '—' }}</span>
+        <span class="meta-value tabular-nums">{{ current.current_ctc || '—' }}</span>
       </div>
       <div class="meta-item">
         <span class="meta-label">Expected CTC</span>
-        <span class="meta-value">{{ current.expected_ctc || '—' }}</span>
+        <span class="meta-value tabular-nums">{{ current.expected_ctc || '—' }}</span>
       </div>
       <div class="meta-item">
         <span class="meta-label">Offered CTC</span>
-        <span class="meta-value">{{ current.offered_ctc || '—' }}</span>
+        <span class="meta-value tabular-nums">{{ current.offered_ctc || '—' }}</span>
       </div>
     </mat-card-content>
   </mat-card>
@@ -155,7 +157,7 @@
           @for (entry of current.history_entries; track entry.id) {
             <li class="history-item">
               <div class="history-summary">{{ entry.summary }}</div>
-              <div class="history-meta">{{ entry.created_at | date: 'medium' }}</div>
+              <div class="history-meta tabular-nums">{{ normalizeUtcTimestamp(entry.created_at) | date: 'medium' }}</div>
             </li>
           }
         </ul>

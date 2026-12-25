@@ -52,8 +52,8 @@ export class JobFormPage implements OnInit {
   protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly form = this.fb.nonNullable.group({
-    company: ['', [nonBlankValidator(), Validators.maxLength(200)]],
-    job_title: ['', [nonBlankValidator(), Validators.maxLength(200)]],
+    company: ['', [Validators.required, nonBlankValidator(), Validators.maxLength(200)]],
+    job_title: ['', [Validators.required, nonBlankValidator(), Validators.maxLength(200)]],
     status: ['Saved' as ApplicationStatus, [Validators.required]],
     location: ['', [Validators.maxLength(200)]],
     employment_type: ['', [Validators.maxLength(100)]],

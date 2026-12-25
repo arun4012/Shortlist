@@ -77,3 +77,15 @@ export function toIsoUtcOrNull(localValue: string | null | undefined): string | 
   }
   return date.toISOString();
 }
+
+export function normalizeUtcTimestamp(isoValue: string | null | undefined): string | null {
+  if (!isoValue) {
+    return null;
+  }
+  const trimmed = isoValue.trim();
+  if (!trimmed) {
+    return null;
+  }
+  const hasOffset = /(?:Z|[+-]\d{2}:\d{2})$/i.test(trimmed);
+  return hasOffset ? trimmed : `${trimmed}Z`;
+}

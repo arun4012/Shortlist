@@ -23,8 +23,8 @@ export interface ConfirmDialogData {
       </button>
       <button
         mat-flat-button
-        color="warn"
         type="button"
+        class="btn-danger"
         data-testid="confirm-dialog-accept"
         (click)="dialogRef.close(true)"
       >
@@ -36,6 +36,7 @@ export interface ConfirmDialogData {
     .confirm-message {
       margin: 0;
       color: var(--app-text-muted);
+      line-height: 1.5;
     }
   `,
 })

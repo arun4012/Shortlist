@@ -1,15 +1,18 @@
 .page-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.5rem;
 }
 
 h1 {
   margin: 0 0 0.25rem;
-  font-size: 1.75rem;
-  font-weight: 600;
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 
 .page-header p {
@@ -24,8 +27,8 @@ h1 {
 .error-card {
   margin-bottom: 1.25rem;
   border-color: #f5c2c7;
-  background-color: #fef2f2;
-  color: #991b1b;
+  background-color: var(--app-danger-soft);
+  color: var(--app-danger);
 }
 
 .form-card {
@@ -33,12 +36,22 @@ h1 {
 }
 
 .form-card mat-card-header {
-  padding-bottom: 0.75rem;
+  padding: 1.1rem 1.25rem 0.75rem;
 }
 
-.form-grid {
+.form-card mat-card-content {
+  padding: 0 1.25rem 1.25rem;
+}
+
+.form-grid-3 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem 1rem;
 }
 
@@ -48,7 +61,25 @@ h1 {
 
 .form-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.75rem;
-  margin-bottom: 1rem;
+  margin: 0.5rem 0 1.5rem;
+}
+
+@media (max-width: 960px) {
+  .form-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .form-grid-3,
+  .form-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-actions {
+    flex-direction: column-reverse;
+  }
 }

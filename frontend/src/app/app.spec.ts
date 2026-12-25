@@ -32,11 +32,11 @@ describe('App shell', () => {
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
 
-    const dashboardLink = compiled.querySelector('a.nav-item');
+    const dashboardLink = compiled.querySelector('a.nav-link');
     expect(dashboardLink?.textContent).toContain('Dashboard');
     expect(dashboardLink?.getAttribute('href')).toBe('/dashboard');
 
-    const disabledItems = compiled.querySelectorAll('button.nav-item-disabled');
+    const disabledItems = compiled.querySelectorAll('.nav-link-disabled');
     expect(disabledItems.length).toBe(2);
     expect(disabledItems[0].textContent).toContain('AI Career Analyzer');
     expect(disabledItems[0].textContent).toContain('Coming soon');
