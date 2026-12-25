@@ -64,7 +64,9 @@ class Settings:
     llm_provider: str = "gemini"
     llm_api_key: str = field(default="", repr=False)
     llm_model: str = "gemini-3.5-flash-lite"
+    embedding_provider: str = "local"
     embedding_model: str = "all-MiniLM-L6-v2"
+    gemini_embedding_model: str = "models/gemini-embedding-001"
     agent_max_retries: int = 2
 
 
@@ -94,8 +96,15 @@ def build_settings(env_file: Path = BACKEND_DIR / ".env") -> Settings:
         llm_provider=(os.getenv("LLM_PROVIDER", "gemini").strip() or "gemini").lower(),
         llm_api_key=os.getenv("LLM_API_KEY", "").strip(),
         llm_model=os.getenv("LLM_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite",
+        embedding_provider=(
+            os.getenv("EMBEDDING_PROVIDER", "local").strip() or "local"
+        ).lower(),
         embedding_model=(
             os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2").strip() or "all-MiniLM-L6-v2"
+        ),
+        gemini_embedding_model=(
+            os.getenv("GEMINI_EMBEDDING_MODEL", "models/gemini-embedding-001").strip()
+            or "models/gemini-embedding-001"
         ),
         agent_max_retries=_parse_positive_int(os.getenv("AGENT_MAX_RETRIES", "2"), 2),
     )

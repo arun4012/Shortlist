@@ -1,4 +1,44 @@
-# Deploying CareerOS AI on Oracle Cloud Always Free
+# Deploying CareerOS AI
+
+This guide covers **two deployment options**:
+
+- **Option A — Vercel + Render Free** *(fastest, zero server setup, best for a public portfolio demo with dummy data)*
+- **Option B — Oracle Cloud Always Free VPS** *(24/7 persistent VM with Caddy HTTPS + Basic Auth)*
+
+---
+
+## Option A: Vercel + Render Free (~5 Minutes)
+
+> [!WARNING]
+> Render's free tier has **no persistent disk** (SQLite/uploads/ChromaDB reset on restart/redeploy), **sleeps after 15 minutes idle** (~30–60s wake-up), and this MVP has **no login screen yet**. Use **dummy data only** on this deployment.
+
+### 1. Deploy the Backend on Render (uses [`render.yaml`](../render.yaml))
+1. Sign in at https://render.com with your GitHub account.
+2. Click **New + → Blueprint**, select your **`CareerOS`** repo, and click **Apply**.
+3. Render reads `render.yaml` and creates **`careeros-api`** on the **Free** plan using `backend/requirements-cloud.txt` + `EMBEDDING_PROVIDER=gemini` (fits cleanly under 512 MB RAM without PyTorch).
+4. When prompted for secrets/env vars:
+   - **`LLM_API_KEY`:** Paste your Google AI Studio Gemini key.
+   - **`CORS_ORIGINS`:** Temporarily enter `https://placeholder.vercel.app` (you'll update this right after step 2).
+5. Wait for the build to finish and copy your backend URL (e.g., `https://careeros-api.onrender.com`).
+
+### 2. Deploy the Frontend on Vercel (uses [`frontend/vercel.json`](../frontend/vercel.json))
+1. Sign in at https://vercel.com with your GitHub account.
+2. Click **Add New → Project** → import **`CareerOS`**.
+3. Set **Root Directory** to **`frontend`**.
+4. Under **Environment Variables**, add:
+   - **`API_BASE_URL`** = `https://<your-render-app>.onrender.com/api/v1`
+5. Click **Deploy** and copy your live frontend URL (e.g., `https://careeros-xxx.vercel.app`).
+
+### 3. Connect CORS on Render
+1. Go back to **Render → `careeros-api` → Environment**.
+2. Set **`CORS_ORIGINS`** = `https://<your-vercel-app>.vercel.app` *(no trailing slash)*.
+3. Save (Render auto-redeploys).
+
+Open your Vercel URL and test Dashboard, Analyzer, Document Q&A (now powered by Gemini embeddings!), and Agent!
+
+---
+
+## Option B: Oracle Cloud Always Free VPS
 
 Step-by-step guide to deploy **CareerOS AI** (`frontend/` + `backend/`) on a single **Oracle Cloud Always Free Ampere A1** Ubuntu VM using:
 

@@ -51,7 +51,9 @@ Copy-Item .env.example .env
 | `LLM_PROVIDER` | `gemini` | Active LLM provider adapter |
 | `LLM_API_KEY` | *(empty)* | API key for the configured LLM provider (never logged or stored in DB) |
 | `LLM_MODEL` | `gemini-3.5-flash-lite` | Model name for structured generation |
-| `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | Lightweight CPU Sentence Transformers model (lazy-loaded on first use) |
+| `EMBEDDING_PROVIDER` | `local` | `local` (`all-MiniLM-L6-v2` on CPU) or `gemini` (cloud, skips PyTorch for 512 MB hosts) |
+| `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | Lightweight CPU Sentence Transformers model (used when `EMBEDDING_PROVIDER=local`) |
+| `GEMINI_EMBEDDING_MODEL` | `models/gemini-embedding-001` | Gemini embedding model (used when `EMBEDDING_PROVIDER=gemini`) |
 | `AGENT_MAX_RETRIES` | `2` | Bounded retry limit for retryable steps in the LangGraph preparation workflow |
 
 ### Backend Tests

@@ -58,6 +58,40 @@ class SentenceTransformerEmbedder(EmbeddingProvider):
         return vector.tolist()
 
 
+class GeminiEmbeddingProvider(EmbeddingProvider):
+    """Lightweight cloud embedding provider using Gemini (avoids local PyTorch RAM usage)."""
+
+    def __init__(self, *, api_key: str, model_name: str = "models/gemini-embedding-001") -> None:
+        if not api_key or not api_key.strip():
+            raise RuntimeError(
+                "LLM_API_KEY is required when EMBEDDING_PROVIDER=gemini."
+            )
+        normalized = model_name.strip() or "models/gemini-embedding-001"
+        if not normalized.startswith("models/"):
+            normalized = f"models/{normalized}"
+        self._api_key = api_key.strip()
+        self._model_name = normalized
+        self._client: Optional[object] = None
+
+    def _get_client(self):
+        if self._client is None:
+            from langchain_google_genai import GoogleGenerativeAIEmbeddings
+
+            self._client = GoogleGenerativeAIEmbeddings(
+                model=self._model_name,
+                google_api_key=self._api_key,
+            )
+        return self._client
+
+    def embed_documents(self, texts: List[str]) -> List[List[float]]:
+        if not texts:
+            return []
+        return self._get_client().embed_documents(texts)
+
+    def embed_query(self, text: str) -> List[float]:
+        return self._get_client().embed_query(text)
+
+
 class VectorStore(ABC):
     """Abstract vector database interface for RAG indexing and retrieval."""
 
@@ -177,12 +211,46 @@ class ChromaVectorStore(VectorStore):
         return retrieved
 
 
-@lru_cache(maxsize=1)
-def _cached_chroma_store(persist_dir: str, embedding_model: str) -> ChromaVectorStore:
-    embedder = SentenceTransformerEmbedder(model_name=embedding_model)
-    return ChromaVectorStore(persist_dir=Path(persist_dir), embedder=embedder)
+@lru_cache(maxsize=2)
+def _cached_chroma_store(
+    persist_dir: str,
+    embedding_provider: str,
+    embedding_model: str,
+    api_key: str,
+) -> ChromaVectorStore:
+    if embedding_provider == "gemini":
+        embedder: EmbeddingProvider = GeminiEmbeddingProvider(
+            api_key=api_key,
+            model_name=embedding_model,
+        )
+        collection_name = "career_documents_gemini"
+    elif embedding_provider == "local":
+        embedder = SentenceTransformerEmbedder(model_name=embedding_model)
+        collection_name = "career_documents"
+    else:
+        raise ValueError(
+            f"Unsupported EMBEDDING_PROVIDER '{embedding_provider}'. Use 'local' or 'gemini'."
+        )
+    return ChromaVectorStore(
+        persist_dir=Path(persist_dir),
+        embedder=embedder,
+        collection_name=collection_name,
+    )
 
 
 def build_vector_store(settings: Optional[Settings] = None) -> VectorStore:
     active = settings or get_settings()
-    return _cached_chroma_store(active.chroma_dir, active.embedding_model)
+    provider = active.embedding_provider.strip().lower() or "local"
+    if provider == "gemini":
+        return _cached_chroma_store(
+            active.chroma_dir,
+            provider,
+            active.gemini_embedding_model,
+            active.llm_api_key,
+        )
+    return _cached_chroma_store(
+        active.chroma_dir,
+        provider,
+        active.embedding_model,
+        "",
+    )

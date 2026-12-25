@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: careeros-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install --upgrade pip && pip install -r requirements-cloud.txt
+    startCommand: mkdir -p data/uploads data/chroma && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/dashboard/stats
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.9.25
+      - key: ENVIRONMENT
+        value: production
+      - key: APP_DISPLAY_NAME
+        value: CareerOS AI
+      - key: API_PREFIX
+        value: /api/v1
+      - key: DATABASE_URL
+        value: sqlite:///./data/app.db
+      - key: UPLOAD_DIR
+        value: ./data/uploads
+      - key: MAX_UPLOAD_SIZE_MB
+        value: "5"
+      - key: CHROMA_DIR
+        value: ./data/chroma
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: LLM_MODEL
+        value: gemini-3.5-flash-lite
+      - key: LLM_API_KEY
+        sync: false
+      - key: EMBEDDING_PROVIDER
+        value: gemini
+      - key: GEMINI_EMBEDDING_MODEL
+        value: models/gemini-embedding-001
+      - key: CORS_ORIGINS
+        sync: false
+      - key: AGENT_MAX_RETRIES
+        value: "2"
