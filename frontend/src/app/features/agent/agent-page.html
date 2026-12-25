@@ -93,10 +93,12 @@
         <mat-card appearance="outlined" class="chat-panel">
           <mat-card-content class="chat-panel-body">
             <div class="mobile-chat-actions">
+              <h2 class="mobile-chat-title">Current chat</h2>
               <button
                 mat-stroked-button
                 type="button"
                 class="mobile-new-chat-btn"
+                data-testid="mobile-new-chat-btn"
                 (click)="startNewConversation()"
               >
                 <span class="btn-icon-label">

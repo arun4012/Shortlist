@@ -121,4 +121,32 @@ describe('AgentPage', () => {
       'Meridian AI',
     );
   });
+
+  it('anchors the mobile New Chat button inside a titled chat card header and clears the active session', () => {
+    const { fixture } = setup();
+    const comp = fixture.componentInstance as unknown as {
+      usePrompt(p: string): void;
+      activeConversationId(): number | null;
+    };
+    comp.usePrompt('Show my active job applications.');
+    fixture.detectChanges();
+    expect(comp.activeConversationId()).toBe(1);
+
+    const el = fixture.nativeElement as HTMLElement;
+    const mobileHeader = el.querySelector('.chat-panel .mobile-chat-actions') as HTMLElement;
+    expect(mobileHeader).not.toBeNull();
+    expect(mobileHeader.querySelector('.mobile-chat-title')?.textContent?.trim()).toBe('Current chat');
+
+    const mobileNewChatBtn = mobileHeader.querySelector(
+      '[data-testid="mobile-new-chat-btn"]',
+    ) as HTMLButtonElement;
+    expect(mobileNewChatBtn).not.toBeNull();
+
+    mobileNewChatBtn.click();
+    fixture.detectChanges();
+    expect(comp.activeConversationId()).toBeNull();
+    expect(el.querySelector('[data-testid="chat-messages"]')?.textContent).not.toContain(
+      'Meridian AI',
+    );
+  });
 });
