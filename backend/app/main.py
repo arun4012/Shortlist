@@ -3,6 +3,7 @@ from typing import Optional
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.v1.agent import router as agent_router
 from app.api.v1.analyzer import router as analyzer_router
 from app.api.v1.dashboard import router as dashboard_router
 from app.api.v1.jobs import router as jobs_router
@@ -29,6 +30,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     application.include_router(jobs_router, prefix=active_settings.api_prefix)
     application.include_router(dashboard_router, prefix=active_settings.api_prefix)
     application.include_router(analyzer_router, prefix=active_settings.api_prefix)
+    application.include_router(agent_router, prefix=active_settings.api_prefix)
     return application
 
 

@@ -7,12 +7,12 @@ Personal career management platform built as a modular full-stack application (`
 
 - **Module 1 — Career Dashboard:** Implemented and verified.
 - **Module 2 — AI Career Analyzer:** Implemented and verified (offline tests with fake LLM/embedder + real SQLite & ChromaDB; live Gemini requires `LLM_API_KEY`).
-- **Module 3 — Career AI Agent:** Not started.
+- **Module 3 — Career AI Agent:** Implemented and verified (LangGraph single orchestrated workflow with SQLite snapshot persistence and human-in-the-loop approval; chat includes an offline deterministic fallback when `LLM_API_KEY` is unset, while `POST /agent/workflows` requires `LLM_API_KEY` and returns `503` when unset).
 
-## Tech Stack (Modules 1 & 2)
+## Tech Stack (Modules 1–3)
 
 - **Backend:** Python 3.9+, FastAPI, Pydantic, SQLAlchemy, Alembic, SQLite, Pytest, `pypdf`, `python-docx`, `python-multipart`
-- **AI / RAG:** LangChain (`langchain-core`, `langchain-google-genai`), Sentence Transformers (`all-MiniLM-L6-v2`, lazy-loaded), ChromaDB (persistent local store)
+- **AI / RAG / Agent:** LangChain (`langchain-core`, `langchain-google-genai`), LangGraph (`langgraph`), Sentence Transformers (`all-MiniLM-L6-v2`, lazy-loaded), ChromaDB (persistent local store)
 - **Frontend:** Angular 21, TypeScript, Angular Material, RxJS, Reactive Forms, Vitest
 
 ## Prerequisites (Windows 10)
@@ -40,7 +40,7 @@ Copy-Item .env.example .env
 .\.venv\Scripts\uvicorn.exe app.main:app --reload
 ```
 
-### Module 2 Environment Variables
+### Module 2 & 3 Environment Variables
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -49,8 +49,9 @@ Copy-Item .env.example .env
 | `CHROMA_DIR` | `./data/chroma` | Persistent ChromaDB vector store path |
 | `LLM_PROVIDER` | `gemini` | Active LLM provider adapter |
 | `LLM_API_KEY` | *(empty)* | API key for the configured LLM provider (never logged or stored in DB) |
-| `LLM_MODEL` | `gemini-2.5-flash` | Model name for structured generation |
+| `LLM_MODEL` | `gemini-3.5-flash-lite` | Model name for structured generation |
 | `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | Lightweight CPU Sentence Transformers model (lazy-loaded on first use) |
+| `AGENT_MAX_RETRIES` | `2` | Bounded retry limit for retryable steps in the LangGraph preparation workflow |
 
 ### Backend Tests
 
@@ -112,6 +113,21 @@ npx ng build
 | `GET` | `/analyzer/interview/sessions/{id}` | Retrieve a session with its questions and evaluated answers |
 | `POST` | `/analyzer/knowledge/query` | RAG Q&A over career documents with source citations and low-relevance refusal |
 
+### Module 3 — Career AI Agent
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `POST` | `/agent/chat` | Send a natural-language request using scoped read-only tools (offline fallback if `LLM_API_KEY` is unset) |
+| `GET` | `/agent/conversations` | List saved agent conversations (newest first) |
+| `GET` | `/agent/conversations/{id}` | Retrieve a conversation with its ordered message history |
+| `POST` | `/agent/workflows` | Start the 12-step LangGraph Job Opportunity Preparation workflow (pauses at approval; requires `LLM_API_KEY`) |
+| `GET` | `/agent/workflows` | List workflow runs and statuses (newest first) |
+| `GET` | `/agent/workflows/{id}` | Retrieve full workflow progress, skill gaps, RAG notes, plan, and proposed tasks |
+| `POST` | `/agent/workflows/{id}/approve` | Approve selected proposed learning tasks and persist them (resumes paused workflow) |
+| `POST` | `/agent/workflows/{id}/reject` | Reject proposed tasks without writing any learning task records |
+| `GET` | `/agent/tasks` | List approved learning tasks (optional `status` filter: `pending`, `in_progress`, `completed`) |
+| `PATCH` | `/agent/tasks/{id}` | Update a learning task's status (`completed_at` set/cleared automatically) |
+
 ## Configuration, Privacy & Security Notes
 
 - Never commit `.env` files or local data (`backend/data/` is gitignored).
@@ -119,4 +135,12 @@ npx ng build
 - Uploaded content and pasted job descriptions are wrapped in escaped `<untrusted_*>` delimiters to mitigate prompt injection.
 - Document contents and API keys are never logged.
 - Deleting a career document removes its DB record, disk file, and ChromaDB vectors.
+- Agent chat is restricted to scoped read-only tools; writing learning tasks requires explicit human approval (`approved=True` / `POST /agent/workflows/{id}/approve`) and no unrestricted SQL or arbitrary commands are exposed.
 - All automated tests use dummy data only.
+
+## Deferred Post-MVP Items
+
+- Live Google Gemini API (`gemini-3.5-flash-lite`) & local `all-MiniLM-L6-v2` + ChromaDB smoke tests have passed (requires your own `LLM_API_KEY` in `backend/.env` for live AI calls).
+- MCP tool server integration (PRD Section 6.6).
+- Automated RAGAS evaluation & Langfuse tracing (PRD Week 7).
+- Docker & GitHub Actions CI/CD packaging (PRD Week 8).

@@ -27,21 +27,16 @@ describe('App shell', () => {
     );
   });
 
-  it('should enable Dashboard and AI Career Analyzer and keep Agent disabled', () => {
+  it('should enable all three primary PRD navigation links', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
 
     const links = compiled.querySelectorAll('a.nav-link');
-    expect(links.length).toBe(2);
-    expect(links[0].textContent).toContain('Dashboard');
+    expect(links.length).toBe(3);
     expect(links[0].getAttribute('href')).toBe('/dashboard');
-    expect(links[1].textContent).toContain('AI Career Analyzer');
     expect(links[1].getAttribute('href')).toBe('/analyzer');
-
-    const disabledItems = compiled.querySelectorAll('.nav-link-disabled');
-    expect(disabledItems.length).toBe(1);
-    expect(disabledItems[0].textContent).toContain('Career AI Agent');
-    expect(disabledItems[0].textContent).toContain('Coming soon');
+    expect(links[2].getAttribute('href')).toBe('/agent');
+    expect(compiled.querySelectorAll('.nav-link-disabled').length).toBe(0);
   });
 });

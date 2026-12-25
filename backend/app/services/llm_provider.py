@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+import json
 from typing import Type, TypeVar
 
 from pydantic import BaseModel, ValidationError
@@ -67,11 +68,19 @@ class LangChainGeminiProvider(LLMProvider):
                 model=self.model_name,
                 google_api_key=self._api_key,
                 temperature=self._temperature,
+                max_retries=1,
             )
-            structured_llm = llm.with_structured_output(schema)
+            structured_llm = llm.with_structured_output(schema, method="json_mode")
+            schema_json = json.dumps(schema.model_json_schema(), ensure_ascii=True)
+            enforced_system_prompt = (
+                f"{system_prompt}\n\n"
+                "Return ONLY a single valid JSON object conforming strictly to this JSON Schema "
+                "(match every field name and JSON type exactly — strings as strings, arrays as arrays):\n"
+                f"{schema_json}"
+            )
             result = structured_llm.invoke(
                 [
-                    SystemMessage(content=system_prompt),
+                    SystemMessage(content=enforced_system_prompt),
                     HumanMessage(content=user_prompt),
                 ]
             )

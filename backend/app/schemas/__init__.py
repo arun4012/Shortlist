@@ -1,3 +1,18 @@
+from app.schemas.agent import (
+    AgentChatRequest,
+    AgentChatResponse,
+    AgentWorkflowRunRead,
+    AgentWorkflowRunSummary,
+    AiConversationDetail,
+    AiConversationSummary,
+    AiMessageRead,
+    LearningTaskRead,
+    LearningTaskStatusUpdate,
+    PreparationDayPlan,
+    ProposedLearningTask,
+    WorkflowApprovalRequest,
+    WorkflowStartRequest,
+)
 from app.schemas.analyzer import (
     AnalysisResultRead,
     AnalysisResultSummary,
@@ -26,6 +41,13 @@ from app.schemas.job_application import (
 )
 
 __all__ = [
+    "AgentChatRequest",
+    "AgentChatResponse",
+    "AgentWorkflowRunRead",
+    "AgentWorkflowRunSummary",
+    "AiConversationDetail",
+    "AiConversationSummary",
+    "AiMessageRead",
     "AnalysisResultRead",
     "AnalysisResultSummary",
     "ApplicationHistoryRead",
@@ -40,10 +62,16 @@ __all__ = [
     "JobApplicationUpdate",
     "JobDescriptionAnalysisOutput",
     "JobDescriptionSourceInput",
+    "LearningTaskRead",
+    "LearningTaskStatusUpdate",
     "MissingSkillItem",
+    "PreparationDayPlan",
+    "ProposedLearningTask",
     "RecentAiActivityItem",
     "ResumeMatchOutput",
     "ResumeMatchRequest",
     "ResumeRead",
     "SkillMatchItem",
+    "WorkflowApprovalRequest",
+    "WorkflowStartRequest",
 ]

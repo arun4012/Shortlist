@@ -46,7 +46,7 @@ export class App implements OnInit {
   protected readonly navigationItems: readonly NavigationItem[] = [
     { label: 'Dashboard', route: '/dashboard', disabled: false, icon: 'dashboard' },
     { label: 'AI Career Analyzer', route: '/analyzer', disabled: false, icon: 'analyzer' },
-    { label: 'Career AI Agent', disabled: true, badge: 'Coming soon', icon: 'agent' },
+    { label: 'Career AI Agent', route: '/agent', disabled: false, icon: 'agent' },
   ];
 
   ngOnInit(): void {

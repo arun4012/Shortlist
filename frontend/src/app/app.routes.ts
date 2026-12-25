@@ -13,6 +13,11 @@ export const routes: Routes = [
       import('./features/analyzer/analyzer-page').then((m) => m.AnalyzerPage),
   },
   {
+    path: 'agent',
+    loadComponent: () =>
+      import('./features/agent/agent-page').then((m) => m.AgentPage),
+  },
+  {
     path: 'jobs/new',
     loadComponent: () =>
       import('./features/jobs/job-form-page/job-form-page').then((m) => m.JobFormPage),

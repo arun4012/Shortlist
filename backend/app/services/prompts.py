@@ -173,3 +173,31 @@ def build_rag_qa_prompts(
         + "\n\n".join(source_blocks)
     )
     return system_prompt, user_prompt
+
+
+def build_prep_plan_prompts(
+    *,
+    job_summary: str,
+    missing_skills: List[str],
+    career_notes: List[str],
+    days: int,
+) -> Tuple[str, str]:
+    """Build prompts to generate learning recommendations, a N-day prep plan, and proposed tasks."""
+    gaps_block = wrap_untrusted_text("skill_gaps", "\n".join(missing_skills) or "None identified")
+    notes_block = wrap_untrusted_text("career_notes", "\n\n".join(career_notes) or "None retrieved")
+
+    system_prompt = (
+        "You are a pragmatic career preparation planner.\n"
+        f"{UNTRUSTED_INPUT_RULE}\n"
+        f"Create:\n"
+        f"- learning_recommendations: concise prioritized study topics.\n"
+        f"- preparation_plan: a focused {days}-day schedule with day numbers (1..{days}), focus, and concrete activities.\n"
+        f"- proposed_tasks: 3 to 7 actionable learning tasks (title, description, optional due_date) "
+        "ready for the user to approve before saving."
+    )
+    user_prompt = (
+        f"{wrap_untrusted_text('job_summary', job_summary)}\n\n"
+        f"{gaps_block}\n\n"
+        f"{notes_block}"
+    )
+    return system_prompt, user_prompt
