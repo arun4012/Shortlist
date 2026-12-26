@@ -1,20 +1,25 @@
 # Shortlist
 
-Personal career management platform built as a modular full-stack application (`backend/` + `frontend/`).  
+Personal career management platform built as a modular full-stack application (`backend/` + `frontend/`).
+
+**Live App:** [shortlist-workspace.vercel.app](https://shortlist-workspace.vercel.app/)  
 *(The display name is kept in a single config setting in each app: `backend/app/core/config.py` and `frontend/src/app/core/config/app-settings.ts`.)*
 
-## Current Status
+## Project Status
 
-- **Module 1 — Career Dashboard:** Implemented and verified.
-- **Module 2 — AI Career Analyzer:** Implemented and verified (offline tests with fake LLM/embedder + real SQLite & ChromaDB; live Gemini requires `LLM_API_KEY`).
-- **Module 3 — Career AI Agent:** Implemented and verified (LangGraph single orchestrated workflow with SQLite snapshot persistence and human-in-the-loop approval; chat includes an offline deterministic fallback when `LLM_API_KEY` is unset, while `POST /agent/workflows` requires `LLM_API_KEY` and returns `503` when unset).
+**Complete** — all three planned modules are implemented, tested, and deployed. This project is finished and no further feature work is planned.
 
-## Tech Stack (Modules 1–3)
+- **Module 1 — Career Dashboard:** Job application CRUD, search/filter/sort, change history, upcoming interviews, pending follow-ups, and recent AI activity.
+- **Module 2 — AI Career Analyzer:** PDF/DOCX resume upload & versioning, evidence-based resume-to-JD matching, TF-IDF lexical relevance baseline, interview question generation & 5-criterion answer evaluation, and RAG Q&A over career documents with source citations and low-relevance refusal.
+- **Module 3 — Career AI Agent:** Read-only conversational queries over scoped career data (with deterministic offline fallback when `LLM_API_KEY` is unset) and a 12-step LangGraph Job Opportunity Preparation workflow with persisted state and human-in-the-loop approval before saving learning tasks (`POST /agent/workflows` requires `LLM_API_KEY`).
+- **Deployment & Auth:** Deployed on **Vercel** + **Render Free** + **Neon PostgreSQL** with optional single-user authentication (`AUTH_ENABLED=true`, `/login`). *(On Render Free, the backend sleeps when idle, so the first request may take a moment to wake up.)*
 
-- **Backend:** Python 3.9+, FastAPI, Pydantic, SQLAlchemy, Alembic, SQLite, Pytest, `pypdf`, `python-docx`, `python-multipart`
-- **AI / RAG / Agent:** LangChain (`langchain-core`, `langchain-google-genai`), LangGraph (`langgraph`), Sentence Transformers (`all-MiniLM-L6-v2`, lazy-loaded), ChromaDB (persistent local store)
+## Tech Stack
+
+- **Backend:** Python 3.9+, FastAPI, Pydantic, SQLAlchemy, Alembic, SQLite (local) / PostgreSQL (cloud), `bcrypt`, Pytest, `pypdf`, `python-docx`, `python-multipart`
+- **AI / RAG / Agent:** LangChain (`langchain-core`, `langchain-google-genai`), LangGraph (`langgraph`), Sentence Transformers (`all-MiniLM-L6-v2`, lazy-loaded) or Gemini embeddings (`models/gemini-embedding-001`), ChromaDB, optional `scikit-learn` TF-IDF relevance scorer (with pure-Python fallback)
 - **Frontend:** Angular 21, TypeScript, Angular Material, RxJS, Reactive Forms, Vitest
-- **CI & Deployment:** GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), Oracle Cloud Always Free + Caddy HTTPS guide ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md))
+- **CI & Deployment:** GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), Vercel ([`frontend/vercel.json`](frontend/vercel.json)) + Render Free ([`render.yaml`](render.yaml)) + Neon PostgreSQL, and Oracle Cloud Always Free + Caddy HTTPS guide ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md))
 
 ## Prerequisites (Windows 10)
 
@@ -25,7 +30,7 @@ Personal career management platform built as a modular full-stack application (`
 ## Backend Setup & Run
 
 ```powershell
-cd d:\CareerOS\backend
+cd backend
 
 # Create and populate the virtual environment (pre-built wheels avoid needing C++ Build Tools)
 py -3.9 -m venv .venv
@@ -41,7 +46,7 @@ Copy-Item .env.example .env
 .\.venv\Scripts\uvicorn.exe app.main:app --reload
 ```
 
-### Module 2 & 3 Environment Variables
+### Environment Variables
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -68,14 +73,14 @@ Copy-Item .env.example .env
 ### Backend Tests
 
 ```powershell
-cd d:\CareerOS\backend
+cd backend
 .\.venv\Scripts\pytest.exe -v
 ```
 
 ## Frontend Setup & Run
 
 ```powershell
-cd d:\CareerOS\frontend
+cd frontend
 
 # Install pinned dependencies
 npm ci
@@ -87,12 +92,22 @@ npx ng serve
 ### Frontend Tests & Build
 
 ```powershell
-cd d:\CareerOS\frontend
+cd frontend
 npx ng test --watch=false
 npx ng build
 ```
 
 ## API Endpoints (`/api/v1`)
+
+### Health & Authentication
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/health` | Service health check (unauthenticated) |
+| `POST` | `/auth/login` | Exchange username/password for a bearer token when `AUTH_ENABLED=true` |
+| `GET` | `/auth/me` | Return auth configuration and current bearer token status |
+
+All endpoints below require a valid bearer token when `AUTH_ENABLED=true`.
 
 ### Module 1 — Career Dashboard
 
@@ -144,6 +159,7 @@ npx ng build
 ## Configuration, Privacy & Security Notes
 
 - Never commit `.env` files or local data (`backend/data/` is gitignored).
+- Enable `AUTH_ENABLED=true` with a bcrypt password hash and HMAC signing secret before exposing the app publicly.
 - Extracted text sent to external LLM providers is disclosed via a banner in the `/analyzer` UI.
 - Uploaded content and pasted job descriptions are wrapped in escaped `<untrusted_*>` delimiters to mitigate prompt injection.
 - Document contents and API keys are never logged.
@@ -153,11 +169,11 @@ npx ng build
 
 ## Evaluation Harness (Offline & Optional Live)
 
-- **Traditional job relevance scorer (`scikit-learn` TF-IDF):** `backend/app/services/relevance_scorer.py` (internal service, zero LLM calls).
+- **Traditional job relevance scorer (TF-IDF):** `backend/app/services/relevance_scorer.py` (internal service, zero LLM calls; uses `scikit-learn` locally with a pure-Python fallback on lightweight cloud hosts).
 - **RAG evaluation runner:** runs against dummy career notes (`backend/evals/rag_eval_dataset.json`) in an isolated temp SQLite DB + ChromaDB store without logging raw document contents.
 
 ```powershell
-cd d:\CareerOS\backend
+cd backend
 
 # Offline check (zero API cost, deterministic doubles)
 .\.venv\Scripts\python.exe scripts/run_rag_eval.py --mode offline --format markdown
@@ -188,16 +204,17 @@ cd d:\CareerOS\backend
 {
   "mcpServers": {
     "shortlist": {
-      "command": "d:/CareerOS/backend/.venv/Scripts/python.exe",
-      "args": ["d:/CareerOS/backend/scripts/mcp_server.py"]
+      "command": "<repo-path>/backend/.venv/Scripts/python.exe",
+      "args": ["<repo-path>/backend/scripts/mcp_server.py"]
     }
   }
 }
 ```
 
-## Deferred Post-MVP Items
+## Scope Notes
 
-- Live Google Gemini API (`gemini-3.5-flash-lite`) & local `all-MiniLM-L6-v2` + ChromaDB smoke tests have passed (requires your own `LLM_API_KEY` in `backend/.env` for live AI calls).
-- Optional `langfuse<5` SDK install for live Langfuse cloud delivery (privacy-safe metadata tracing & structured JSON logs are active in `backend/app/core/observability.py`).
-- Optional migration to the official Python `mcp` SDK if upgrading backend runtime from Python 3.9 to 3.11+.
-- Docker packaging (deferred — current deployment runs cleanly on Vercel + Render Free + Neon PostgreSQL, and CI runs in `.github/workflows/ci.yml`).
+The project is concluded as implemented. The following optional items were intentionally left outside the finished deployment:
+
+- Optional `langfuse<5` SDK install for live Langfuse cloud delivery (privacy-safe metadata tracing and structured JSON logs remain active in `backend/app/core/observability.py`).
+- Migration from the zero-dependency stdio MCP server to the official Python `mcp` SDK (requires upgrading the backend runtime from Python 3.9 to 3.11+).
+- Docker packaging (current deployment runs via Vercel + Render Free + Neon PostgreSQL, and CI runs in [`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
